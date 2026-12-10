@@ -25,13 +25,21 @@ class VigilantApiPropertiesTest {
         assertEquals(Set.of("service1", "service2"), properties.getAllowedServices());
     }
 
-    // DocumentsCurrentBehavior: whitespace is kept. Should trim each service name.
     @Test
-    void shouldKeepWhitespaceAroundServiceNames() {
+    void shouldTrimServiceNames() {
         VigilantApiProperties properties = new VigilantApiProperties();
 
-        properties.setAllowedServices("service1, service2");
+        properties.setAllowedServices(" service1 , service2");
 
-        assertEquals(Set.of("service1", " service2"), properties.getAllowedServices());
+        assertEquals(Set.of("service1", "service2"), properties.getAllowedServices());
+    }
+
+    @Test
+    void shouldDropEmptyServiceNames() {
+        VigilantApiProperties properties = new VigilantApiProperties();
+
+        properties.setAllowedServices("service1,, ,service2,");
+
+        assertEquals(Set.of("service1", "service2"), properties.getAllowedServices());
     }
 }

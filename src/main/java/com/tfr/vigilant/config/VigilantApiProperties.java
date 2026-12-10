@@ -1,8 +1,8 @@
 package com.tfr.vigilant.config;
 
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class VigilantApiProperties {
 
@@ -21,8 +21,11 @@ public class VigilantApiProperties {
         return allowedServices;
     }
 
+    /** Comma separated; each name is trimmed, and empty entries are dropped. */
     public void setAllowedServices(String allowedServices) {
-        String[] split = allowedServices.split(",");
-        this.allowedServices = new HashSet<>(Arrays.asList(split));
+        this.allowedServices = Arrays.stream(allowedServices.split(","))
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 }
