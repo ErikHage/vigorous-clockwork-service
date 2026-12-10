@@ -38,11 +38,11 @@ jobs:
       - run: ./mvnw -B verify
 
       - name: Build the image
-        run: docker build -t vigorous-clockwork:ci .
+        run: docker build -t vigorous-clockwork-service:ci .
 
       - name: The image refuses to start without a key
         run: |
-          if docker run --rm vigorous-clockwork:ci > refused.log 2>&1; then
+          if docker run --rm vigorous-clockwork-service:ci > refused.log 2>&1; then
             echo "the container started without VIGILANT_API_KEY"; cat refused.log; exit 1
           fi
           grep -q "set VIGILANT_API_KEY" refused.log || { cat refused.log; exit 1; }
@@ -52,7 +52,7 @@ jobs:
           key=$(openssl rand -hex 16)
           echo "::add-mask::$key"
           echo "ACCEPTANCE_KEY=$key" >> "$GITHUB_ENV"
-          docker run -d --name app -p 8080:8080 -e VIGILANT_API_KEY="$key" vigorous-clockwork:ci
+          docker run -d --name app -p 8080:8080 -e VIGILANT_API_KEY="$key" vigorous-clockwork-service:ci
           for _ in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
               -H 'content-type: application/json' -d '{}' \
@@ -78,7 +78,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           for tag in latest "sha-$GITHUB_SHA"; do
-            docker tag vigorous-clockwork:ci "$IMAGE:$tag"
+            docker tag vigorous-clockwork-service:ci "$IMAGE:$tag"
             docker push "$IMAGE:$tag"
           done
 

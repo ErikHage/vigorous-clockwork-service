@@ -1,4 +1,4 @@
-# vigorous-clockwork
+# vigorous-clockwork-service
 
 The most vigilant of potatoes!
 
@@ -28,14 +28,14 @@ Needs JDK 25. The app refuses to start without a real API key (see Configuration
 
 ```bash
 VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java                     # from the build output
-./mvnw package && VIGILANT_API_KEY=local-dev-key java -jar target/vigorous-clockwork-0.0.1-SNAPSHOT.jar
+./mvnw package && VIGILANT_API_KEY=local-dev-key java -jar target/vigorous-clockwork-service-0.0.1-SNAPSHOT.jar
 ```
 
 Or as a container, which needs only Docker:
 
 ```bash
-docker build -t vigorous-clockwork .
-docker run --rm -p 8080:8080 -e VIGILANT_API_KEY=local-dev-key vigorous-clockwork
+docker build -t vigorous-clockwork-service .
+docker run --rm -p 8080:8080 -e VIGILANT_API_KEY=local-dev-key vigorous-clockwork-service
 ```
 
 `scripts/curls.txt` has an example request, using `local-dev-key`.

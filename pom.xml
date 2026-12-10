@@ -4,11 +4,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.tfr</groupId>
-    <artifactId>vigorous-clockwork</artifactId>
+    <artifactId>vigorous-clockwork-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Vigorous Clockwork</name>
+    <name>Vigorous Clockwork Service</name>
     <description>Async handler</description>
 
     <properties>
@@ -141,7 +141,7 @@
                 </executions>
             </plugin>
             <plugin>
-                <!-- The runnable jar: target/vigorous-clockwork-0.0.1-SNAPSHOT.jar. -->
+                <!-- The runnable jar: target/vigorous-clockwork-service-0.0.1-SNAPSHOT.jar. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.2</version>

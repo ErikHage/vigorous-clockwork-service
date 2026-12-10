@@ -60,7 +60,7 @@ public final class Preflight implements BeforeAllCallback {
                     + " http://localhost:8080/vigilant\n  " + response.describe());
         }
         if (response.status() != 401 || !"Request Unauthorized".equals(text(response.body(), "response"))) {
-            throw new IllegalStateException(config.baseUrl() + " does not answer like vigorous-clockwork:"
+            throw new IllegalStateException(config.baseUrl() + " does not answer like vigorous-clockwork-service:"
                     + " a request with no credentials should get 401 \"Request Unauthorized\".\n  "
                     + response.describe());
         }

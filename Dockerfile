@@ -10,7 +10,7 @@ COPY .mvn/ .mvn/
 RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 COPY src/ src/
 RUN ./mvnw -B -q -o package -DskipTests \
-    && cp target/vigorous-clockwork-0.0.1-SNAPSHOT.jar /build/app.jar
+    && cp target/vigorous-clockwork-service-0.0.1-SNAPSHOT.jar /build/app.jar
 
 # Run: a JRE and the jar, as a user without privileges.
 FROM eclipse-temurin:25-jre
