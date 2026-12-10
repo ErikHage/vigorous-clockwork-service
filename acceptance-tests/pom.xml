@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Black-box acceptance suite for vigilant-potato. Deliberately standalone: no Spring Boot parent,
+  Black-box acceptance suite for vigorous-clockwork. Deliberately standalone: no Spring Boot parent,
   not part of a reactor with the app, and no dependency on it. Upgrading the app cannot change
   this suite's dependencies, and the compiler cannot see the app's classes.
 
@@ -11,11 +11,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.tfr</groupId>
-    <artifactId>vigilant-potato-acceptance-tests</artifactId>
+    <artifactId>vigorous-clockwork-acceptance-tests</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Vigilant Potato acceptance tests</name>
+    <name>Vigorous Clockwork acceptance tests</name>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>

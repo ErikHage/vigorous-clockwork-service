@@ -82,9 +82,9 @@ test_acceptance() {
   echo "fr-clockwork: packaging the app"
   ./mvnw -B -q package -DskipTests
 
-  # The shaded jar; the shade plugin keeps the unshaded one as original-vigilant-potato-*.jar.
+  # The shaded jar; the shade plugin keeps the unshaded one as original-vigorous-clockwork-*.jar.
   local jar="" candidate
-  for candidate in target/vigilant-potato-*.jar; do
+  for candidate in target/vigorous-clockwork-*.jar; do
     [ -f "$candidate" ] && { jar="$candidate"; break; }
   done
   [ -n "$jar" ] || die "no jar in target/ after packaging"

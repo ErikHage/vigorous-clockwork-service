@@ -1,4 +1,4 @@
-# vigilant-potato
+# vigorous-clockwork
 
 The most vigilant of potatoes!
 
@@ -12,7 +12,7 @@ Needs JDK 25. The app refuses to start without a real API key (see Configuration
 
 ```bash
 VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java                     # from the build output
-./mvnw package && VIGILANT_API_KEY=local-dev-key java -jar target/vigilant-potato-0.0.1-SNAPSHOT.jar
+./mvnw package && VIGILANT_API_KEY=local-dev-key java -jar target/vigorous-clockwork-0.0.1-SNAPSHOT.jar
 ```
 
 Or as a container, which needs only Docker:

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(VertxExtension.class)
-public class VigilantPotatoApplicationTest {
+public class VigorousClockworkApplicationTest {
 
     private static ApplicationConfig config() {
         VigilantApiProperties api = new VigilantApiProperties();
@@ -29,7 +29,7 @@ public class VigilantPotatoApplicationTest {
 
     @Test
     public void shouldServeTheApiUnderTheContextPathOnceDeployed(Vertx vertx) throws Exception {
-        VigilantVerticle verticle = VigilantPotatoApplication.createVerticle(config());
+        VigilantVerticle verticle = VigorousClockworkApplication.createVerticle(config());
         await(vertx.deployVerticle(verticle));
 
         HttpResponse<Buffer> response = await(WebClient.create(vertx)
@@ -44,7 +44,7 @@ public class VigilantPotatoApplicationTest {
 
     @Test
     public void shouldNotServeTheApiOutsideTheContextPath(Vertx vertx) throws Exception {
-        VigilantVerticle verticle = VigilantPotatoApplication.createVerticle(config());
+        VigilantVerticle verticle = VigorousClockworkApplication.createVerticle(config());
         await(vertx.deployVerticle(verticle));
 
         HttpResponse<Buffer> response = await(WebClient.create(vertx)
@@ -57,7 +57,7 @@ public class VigilantPotatoApplicationTest {
 
     @Test
     public void shouldStopServingOnceUndeployed(Vertx vertx) throws Exception {
-        VigilantVerticle verticle = VigilantPotatoApplication.createVerticle(config());
+        VigilantVerticle verticle = VigorousClockworkApplication.createVerticle(config());
         String deploymentId = await(vertx.deployVerticle(verticle));
         int port = verticle.actualPort();
 

@@ -4,17 +4,17 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.tfr</groupId>
-    <artifactId>vigilant-potato</artifactId>
+    <artifactId>vigorous-clockwork</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Vigilant Potato</name>
+    <name>Vigorous Clockwork</name>
     <description>Async handler</description>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <main.class>com.tfr.vigilant.VigilantPotatoApplication</main.class>
+        <main.class>com.tfr.vigilant.VigorousClockworkApplication</main.class>
 
         <vertx.version>5.2.4</vertx.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -141,7 +141,7 @@
                 </executions>
             </plugin>
             <plugin>
-                <!-- The runnable jar. It keeps the name target/vigilant-potato-0.0.1-SNAPSHOT.jar. -->
+                <!-- The runnable jar: target/vigorous-clockwork-0.0.1-SNAPSHOT.jar. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>3.6.2</version>

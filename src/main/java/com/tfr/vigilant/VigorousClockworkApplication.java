@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-public class VigilantPotatoApplication {
-    private static final Logger logger = LoggerFactory.getLogger(VigilantPotatoApplication.class);
+public class VigorousClockworkApplication {
+    private static final Logger logger = LoggerFactory.getLogger(VigorousClockworkApplication.class);
 
     public static void main(String[] args) throws Exception {
         logger.debug("Starting application");
