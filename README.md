@@ -44,9 +44,17 @@ Log levels are in `src/main/resources/logback.xml`.
 
 ## Tests
 
+From the project root, in bash (Git Bash on Windows):
+
 ```bash
-./mvnw verify                                     # unit tests
-./mvnw -f acceptance-tests/pom.xml test           # acceptance tests, against the running app
+./fr-clockwork test:unit          # the unit tests, with coverage in target/site/jacoco
+./fr-clockwork test:acceptance    # packages the app, starts it, runs the acceptance suite, stops it
 ```
 
-See `acceptance-tests/README.md`.
+Both need JDK 25; the script finds it on the PATH, in `JAVA_HOME`, or in Temurin's Windows install
+folder. `test:acceptance` starts its own copy of the app on port 18080 (`FR_CLOCKWORK_PORT` to
+change it) with a random key, so an app you are running on 8080 is left alone. Its log goes to
+`target/fr-clockwork-app.log`. Arguments after the command go to Maven, e.g.
+`./fr-clockwork test:unit -Dtest=MessageQueueTest`.
+
+To run the acceptance suite against an app you started yourself, see `acceptance-tests/README.md`.

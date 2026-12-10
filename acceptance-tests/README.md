@@ -26,7 +26,17 @@ void rejectsWrongKey() {
 
 ## Running them
 
-The suite never starts the app. From the project root, in one terminal:
+The simplest way, from the project root:
+
+```bash
+./fr-clockwork test:acceptance
+```
+
+It packages the app, starts it on port 18080 with a random key, runs the suite against it with
+matching settings, and stops it.
+
+The suite itself never starts the app. To run it against one you started yourself, from the
+project root, in one terminal:
 
 ```bash
 VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java
@@ -52,10 +62,8 @@ A preflight probes the app once before any test. If the app is down, the URL lac
 path, the target is not this app, or the credentials are wrong, every test class reports the same
 single message naming the fix, and no test runs.
 
-CI (`.github/workflows/ci.yml`) builds the jar, starts it, waits for a 401 from the enqueue
-endpoint, runs the suite, prints the app's log and stops it.
-
-The unit tests in `src/test` start a server on port 8080 too, so stop the app before running them.
+CI (`.github/workflows/ci.yml`) builds the Docker image, starts the container with a random key,
+waits for a 401 from the enqueue endpoint, runs the suite, stops the container and prints its log.
 
 ## How it hangs together
 

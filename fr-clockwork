@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Runs the project's tests from the project root.
+#
+#   ./fr-clockwork test:unit         the unit tests, with a coverage report in target/site/jacoco
+#   ./fr-clockwork test:acceptance   packages the app, starts it, runs the acceptance suite, stops it
+#
+# Arguments after the command go to Maven, e.g. ./fr-clockwork test:unit -Dtest=MessageQueueTest
+#
+# Needs JDK 25: on the PATH, in JAVA_HOME, or (on Windows) installed by Temurin in Program Files.
+# test:acceptance starts its own copy of the app with a random key, on FR_CLOCKWORK_PORT
+# (default 18080), so it does not clash with an app you are running on 8080.
+
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+usage() {
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+  echo "fr-clockwork: $*" >&2
+  exit 1
+}
+
+# Finds a JDK 25 for mvnw and for running the app, and exports JAVA_HOME.
+find_java() {
+  local candidate
+  for candidate in "${JAVA_HOME:-}" "/c/Program Files/Eclipse Adoptium/"jdk-25*; do
+    if [ -n "$candidate" ] && [ -x "$candidate/bin/java" ] && java_is_25 "$candidate/bin/java"; then
+      export JAVA_HOME="$candidate"
+      return
+    fi
+  done
+  if command -v java >/dev/null && java_is_25 java; then
+    return
+  fi
+  die "JDK 25 not found: install it, or set JAVA_HOME to it"
+}
+
+java_is_25() {
+  local version
+  version="$("$1" -version 2>&1)" || return 1
+  [[ "$version" =~ version\ \"25[.\"] ]]
+}
+
+java_cmd() {
+  if [ -n "${JAVA_HOME:-}" ]; then echo "$JAVA_HOME/bin/java"; else echo java; fi
+}
+
+# The status code of an unauthenticated enqueue: 401 means the app is up; 000 means nothing answered.
+probe() {
+  curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' \
+    "http://localhost:$1/vigilant/messages/enqueue" || true
+}
+
+# Global, not local: the EXIT trap that stops the app runs after test_acceptance has returned.
+APP_PID=""
+
+stop_app() {
+  if [ -n "$APP_PID" ]; then
+    kill "$APP_PID" 2>/dev/null || true
+    wait "$APP_PID" 2>/dev/null || true
+  fi
+}
+
+test_unit() {
+  ./mvnw -B test "$@"
+}
+
+test_acceptance() {
+  command -v curl >/dev/null || die "curl is needed to wait for the app to start"
+
+  local port="${FR_CLOCKWORK_PORT:-18080}"
+  local log="target/fr-clockwork-app.log"
+  local key
+  key="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+
+  [ "$(probe "$port")" = 000 ] ||
+    die "something is already listening on port $port: stop it, or set FR_CLOCKWORK_PORT"
+
+  echo "fr-clockwork: packaging the app"
+  ./mvnw -B -q package -DskipTests
+
+  # The shaded jar; the shade plugin keeps the unshaded one as original-vigilant-potato-*.jar.
+  local jar="" candidate
+  for candidate in target/vigilant-potato-*.jar; do
+    [ -f "$candidate" ] && { jar="$candidate"; break; }
+  done
+  [ -n "$jar" ] || die "no jar in target/ after packaging"
+
+  echo "fr-clockwork: starting the app on port $port (log: $log)"
+  SERVER_PORT="$port" VIGILANT_API_KEY="$key" "$(java_cmd)" -jar "$jar" > "$log" 2>&1 &
+  APP_PID=$!
+  trap stop_app EXIT
+
+  local tries=0
+  until [ "$(probe "$port")" = 401 ]; do
+    if ! kill -0 "$APP_PID" 2>/dev/null; then
+      cat "$log" >&2
+      die "the app exited before it answered; its log is above"
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      cat "$log" >&2
+      die "the app did not answer on port $port within 60s; its log is above"
+    fi
+    sleep 1
+  done
+
+  echo "fr-clockwork: running the acceptance suite"
+  local status=0
+  ACCEPTANCE_BASE_URL="http://localhost:$port/vigilant" \
+    ACCEPTANCE_SERVICE=service1 \
+    ACCEPTANCE_KEY="$key" \
+    ./mvnw -B -f acceptance-tests/pom.xml test "$@" || status=$?
+
+  if [ "$status" -ne 0 ]; then
+    echo "fr-clockwork: the suite failed; the app's log is in $log" >&2
+  fi
+  return "$status"
+}
+
+command="${1:-}"
+[ $# -gt 0 ] && shift
+
+case "$command" in
+  test:unit)
+    find_java
+    test_unit "$@"
+    ;;
+  test:acceptance)
+    find_java
+    test_acceptance "$@"
+    ;;
+  -h | --help | help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

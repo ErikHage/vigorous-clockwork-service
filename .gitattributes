@@ -1,4 +1,5 @@
 mvnw text eol=lf
+fr-clockwork text eol=lf
 # Read by mvnw, including inside the Linux build container: a CR would break its checksum.
 .mvn/wrapper/maven-wrapper.properties text eol=lf
 *.cmd text eol=crlf
