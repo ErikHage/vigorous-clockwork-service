@@ -40,8 +40,10 @@ docker run --rm -p 8080:8080 -e VIGILANT_API_KEY=local-dev-key vigorous-clockwor
 
 `scripts/curls.txt` has an example request, using `local-dev-key`.
 
-GitHub Actions builds the image on every push and pushes it from `master` to Docker Hub as
-`ehage/vigorous-clockwork:latest` and `:sha-<commit>` (`.github/workflows/docker-image.yml`).
+GitHub Actions builds and tests the image on every push and pull request (`.github/workflows/ci.yml`).
+Once that passes for a push to `master`, it pushes the image to Docker Hub as
+`ehage/vigorous-clockwork:latest` and `:sha-<commit>` (`.github/workflows/docker-image.yml`), so a
+commit that fails its tests is never published.
 
 ## Configuration
 

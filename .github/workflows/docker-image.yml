@@ -1,16 +1,21 @@
 name: Docker image
 
-# Builds the image on every push and pull request, and pushes it to Docker Hub
-# from master only, as ehage/<image>:latest and :sha-<commit>.
+# Pushes the image to Docker Hub as ehage/<image>:latest and :sha-<commit>, once
+# CI has passed for a push to master, so a commit that fails its tests is never
+# published. CI itself builds and tests the image on every push and pull request.
+#
+# This differs from the standard feral image workflow only in its trigger and in
+# building the commit CI tested rather than github.sha, which for a workflow_run
+# is the newest commit on master.
 #
 # Repository secrets:
 #   DOCKERHUB_TOKEN  Docker Hub access token for ehage, Read & Write.
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [master]
-  pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,14 +29,21 @@ env:
 
 jobs:
   image:
+    # Only a passing CI run for a push to master in this repository; a pull
+    # request from a fork's own master branch does not count.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - uses: docker/setup-buildx-action@v4
 
       - uses: docker/login-action@v4
-        if: github.ref == 'refs/heads/master'
         with:
           username: ehage
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -39,9 +51,9 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
-          push: ${{ github.ref == 'refs/heads/master' }}
+          push: true
           tags: |
             ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:sha-${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
