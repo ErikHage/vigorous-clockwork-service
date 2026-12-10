@@ -1,62 +1,84 @@
 package com.tfr.vigilant.consumer;
 
+import com.tfr.vigilant.config.MessageHandlerPriorities;
+import com.tfr.vigilant.handler.MessageHandler;
+import com.tfr.vigilant.handler.MessageHandlerFactory;
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MessageConsumerTest {
 
-    @Mock
-    public MessageQueue mq;
+    private final MessageQueue mq = new MessageQueue();
+    private final List<String> handled = new ArrayList<>();
 
-    private MessageConsumer mc;
-    private AutoCloseable ac;
-
-    private final Message message = new Message(
-            "some-id",
-            MessageType.TEST_LP,
-            "content",
-            Instant.now());
-
-    @BeforeEach
-    public void setUp() {
-        ac = MockitoAnnotations.openMocks(this);
-        mc = new MessageConsumer(mq);
+    private static Message message(String id, MessageType type) {
+        return new Message(id, type, "content", Instant.now());
     }
 
-    @AfterEach
-    public void cleanUp() throws Exception {
-        ac.close();
+    /** Every type's handler records the id it handled; ids starting "boom" make it throw. */
+    private MessageConsumer consumer() {
+        MessageHandler recording = message -> {
+            if (message.messageId().startsWith("boom")) {
+                throw new IllegalStateException("handler failed");
+            }
+            handled.add(message.messageType() + ":" + message.messageId());
+            return Map.of();
+        };
+        MessageHandlerPriorities handlers = new MessageHandlerPriorities();
+        handlers.replaceAll((type, handler) -> recording);
+        return new MessageConsumer(mq, new MessageHandlerFactory(handlers));
     }
 
     @Test
-    public void shouldConsumeAllMessagesBeforeReturning() {
-        when(mq.poll()).thenReturn(message, message, null);
-        when(mq.isEmpty()).thenReturn(false, false, true);
+    public void shouldHandleEveryMessageBeforeReturning() {
+        mq.add(message("a", MessageType.LOG));
+        mq.add(message("b", MessageType.TEST_LP));
+        mq.add(message("c", MessageType.TEST_HP));
 
-        mc.run();
+        consumer().run();
 
-        verify(mq, times(3)).isEmpty();
-        verify(mq, times(2)).poll();
+        assertEquals(List.of("TEST_HP:c", "LOG:a", "TEST_LP:b"), handled);
+        assertTrue(mq.isEmpty());
     }
 
     @Test
     public void shouldReturnWhenNoMessages() {
-        when(mq.poll()).thenReturn(null);
-        when(mq.isEmpty()).thenReturn(true);
+        consumer().run();
 
-        mc.run();
+        assertTrue(handled.isEmpty());
+    }
 
-        verify(mq, times(1)).isEmpty();
-        verify(mq, times(0)).poll();
+    @Test
+    public void shouldCarryOnAfterAHandlerThrows() {
+        mq.add(message("first", MessageType.LOG));
+        mq.add(message("boom", MessageType.LOG));
+        mq.add(message("last", MessageType.LOG));
+
+        consumer().run();
+
+        assertEquals(List.of("LOG:first", "LOG:last"), handled);
+        assertTrue(mq.isEmpty());
+    }
+
+    @Test
+    public void shouldPassMessagesToTheRealHandlers() {
+        MessageConsumer real = new MessageConsumer(mq, new MessageHandlerFactory(new MessageHandlerPriorities()));
+        for (MessageType type : MessageType.values()) {
+            mq.add(message("real-" + type, type));
+        }
+
+        real.run();
+
+        assertTrue(mq.isEmpty());
     }
 }

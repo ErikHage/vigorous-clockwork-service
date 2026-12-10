@@ -2,41 +2,30 @@ package com.tfr.vigilant.handler;
 
 import com.tfr.vigilant.config.MessageHandlerPriorities;
 import com.tfr.vigilant.model.message.MessageType;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class MessageHandlerFactoryTest {
 
-    @Mock
-    private MessageHandlerPriorities messageHandlerPriorities;
+    @Test
+    void shouldReturnAppropriateHandlers() {
+        MessageHandlerFactory factory = new MessageHandlerFactory(new MessageHandlerPriorities());
 
-    private MessageHandlerFactory messageHandlerFactory;
-    private AutoCloseable ac;
-
-    @BeforeEach
-    void setUp() {
-        ac = MockitoAnnotations.openMocks(this);
-
-        messageHandlerFactory = new MessageHandlerFactory(messageHandlerPriorities);
-    }
-
-    @AfterEach
-    void tearDown() throws Exception {
-        ac.close();
+        assertInstanceOf(TestHighPriorityMessageHandler.class, factory.getHandler(MessageType.TEST_HP));
+        assertInstanceOf(TestLowPriorityMessageHandler.class, factory.getHandler(MessageType.TEST_LP));
+        assertInstanceOf(LogMessageHandler.class, factory.getHandler(MessageType.LOG));
     }
 
     @Test
-    void shouldReturnAppropriateHandlers() {
-        when(messageHandlerPriorities.get(MessageType.TEST_HP)).thenReturn(new TestHighPriorityMessageHandler());
-        when(messageHandlerPriorities.get(MessageType.TEST_LP)).thenReturn(new TestLowPriorityMessageHandler());
+    void shouldRefuseHandlersThatMissAType() {
+        MessageHandlerPriorities handlers = new MessageHandlerPriorities();
+        handlers.remove(MessageType.LOG);
 
-        assertTrue(messageHandlerFactory.getHandler(MessageType.TEST_HP) instanceof TestHighPriorityMessageHandler);
-        assertTrue(messageHandlerFactory.getHandler(MessageType.TEST_LP) instanceof TestLowPriorityMessageHandler);
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> new MessageHandlerFactory(handlers));
+        assertEquals("no message handler for [LOG]", e.getMessage());
     }
 }

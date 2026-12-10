@@ -1,10 +1,12 @@
 package com.tfr.vigilant;
 
 import com.tfr.vigilant.config.ApplicationConfig;
+import com.tfr.vigilant.config.MessageHandlerPriorities;
 import com.tfr.vigilant.consumer.MessageConsumer;
 import com.tfr.vigilant.controller.MessageController;
 import com.tfr.vigilant.executor.SturdyScheduler;
 import com.tfr.vigilant.executor.schedule.VigilantScheduler;
+import com.tfr.vigilant.handler.MessageHandlerFactory;
 import com.tfr.vigilant.queue.MessageQueue;
 import com.tfr.vigilant.server.VigilantVerticle;
 import com.tfr.vigilant.utils.UuidUtils;
@@ -58,8 +60,9 @@ public class VigorousClockworkApplication {
         SturdyScheduler sturdyScheduler = new SturdyScheduler(
                 "vigilant-scheduler",
                 Executors.newSingleThreadScheduledExecutor());
+        MessageHandlerFactory handlers = new MessageHandlerFactory(new MessageHandlerPriorities());
         VigilantScheduler vigilantScheduler = new VigilantScheduler(
-                new MessageConsumer(messageQueue), sturdyScheduler);
+                new MessageConsumer(messageQueue, handlers), sturdyScheduler);
 
         MessageController messageController = new MessageController(messageQueue, uuidUtils, config.api());
 
