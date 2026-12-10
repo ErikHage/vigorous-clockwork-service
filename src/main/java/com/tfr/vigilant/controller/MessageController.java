@@ -63,7 +63,9 @@ public class MessageController {
         } catch (IllegalArgumentException ex) {
             respond(ctx, 400, new MessageResponse("NA", "Invalid message type provided"));
         } catch (Exception ex) {
-            respond(ctx, 500, new MessageResponse("NA", "Unexpected error: " + ex.getMessage()));
+            // The reason stays in the log: an exception's message can say more than a caller should see.
+            logger.error("Unexpected error while accepting a message", ex);
+            respond(ctx, 500, new MessageResponse("NA", "Unexpected error"));
         }
     }
 
@@ -96,6 +98,10 @@ public class MessageController {
     }
 
     private Message parseRequest(MessageFields fields) {
+        // A missing type is an invalid one; valueOf(null) would throw NullPointerException instead.
+        if (fields.type() == null) {
+            throw new IllegalArgumentException("no message type");
+        }
         MessageType messageType = MessageType.valueOf(fields.type());
         String content = fields.content();
         LocalDateTime receivedAt = LocalDateTime.now();

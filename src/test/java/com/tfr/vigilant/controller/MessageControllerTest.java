@@ -108,7 +108,8 @@ public class MessageControllerTest {
         assertEquals(500, response.statusCode());
         assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
         assertEquals("NA", json(response).getString("messageId"));
-        assertEquals("Unexpected error: test message", json(response).getString("response"));
+        // The exception's message stays in the server log.
+        assertEquals("Unexpected error", json(response).getString("response"));
 
         verify(messageQueue, times(1)).add(any(Message.class));
         verifyNoMoreInteractions(messageQueue);
@@ -157,16 +158,18 @@ public class MessageControllerTest {
         verifyNoInteractions(messageQueue);
     }
 
-    // DocumentsCurrentBehavior: replies 500. Should be 400, like an unknown type.
     @Test
-    public void testAcceptMessage_GivenNoType_Expect500() throws Exception {
-        String requestBody = "{\"content\":\"Some content here\"}";
+    public void testAcceptMessage_GivenNoType_Expect400() throws Exception {
+        for (String requestBody : new String[] {
+                "{\"content\":\"Some content here\"}",
+                "{\"type\":null,\"content\":\"Some content here\"}",
+                "{}"}) {
+            HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
 
-        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
-
-        assertEquals(500, response.statusCode());
-        assertEquals("NA", json(response).getString("messageId"));
-        assertEquals("Unexpected error: Name is null", json(response).getString("response"));
+            assertEquals(400, response.statusCode(), requestBody);
+            assertEquals("NA", json(response).getString("messageId"));
+            assertEquals("Invalid message type provided", json(response).getString("response"));
+        }
 
         verifyNoInteractions(messageQueue);
     }

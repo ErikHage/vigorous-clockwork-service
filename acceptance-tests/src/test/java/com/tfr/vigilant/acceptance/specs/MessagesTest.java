@@ -51,7 +51,6 @@ class MessagesTest extends AcceptanceSpec {
         messages.checkUnknownTypeIsRejected("as: service", "type: log");
     }
 
-    // DocumentsCurrentBehavior: replies 500. Should be 400, like an unknown type.
     @Test
     @DisplayName("rejects a message with no type")
     void rejectsMissingType() {

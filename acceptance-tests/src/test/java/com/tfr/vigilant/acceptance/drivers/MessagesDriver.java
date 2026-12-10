@@ -67,18 +67,15 @@ public final class MessagesDriver {
         expectBodyField(response, "response", INVALID_TYPE_RESPONSE, what);
     }
 
-    /** Known-wrong: a missing type should be a 400 like an unknown one. Paired with a control. */
-    public void enqueueWithoutTypeFailsWithServerError(Actor caller, NewMessage input) {
+    /** A missing type is rejected like an unknown one. */
+    public void enqueueWithoutTypeIsRejectedAsBadRequest(Actor caller, NewMessage input) {
         String what = "enqueueing a message with no type";
         ApiResponse response = as(caller).post(PATH, input.withType(null));
 
-        expectStatus(response, StatusCodes.INTERNAL_SERVER_ERROR, what);
+        expectStatus(response, StatusCodes.BAD_REQUEST, what);
         expectContentType(response, JSON, what);
         expectBodyField(response, "messageId", NO_MESSAGE_ID, what);
-        expectBodyField(response, "response", "Unexpected error: Name is null", what);
-
-        // control: a 500 alone could be any failure, so the app must still accept a good message
-        enqueueReturnsMessageId(caller, input);
+        expectBodyField(response, "response", INVALID_TYPE_RESPONSE, what);
     }
 
     public void enqueueOfMalformedJsonIsRejectedAsBadRequest(Actor caller) {

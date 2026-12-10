@@ -73,7 +73,7 @@ public final class MessagesDsl {
         DslParams params = DslParams.create(args, actor());
         Actor caller = world.actorFor(params.value("as"));
 
-        messages.enqueueWithoutTypeFailsWithServerError(caller, aMessage("missing-type", "LOG"));
+        messages.enqueueWithoutTypeIsRejectedAsBadRequest(caller, aMessage("missing-type", "LOG"));
     }
 
     /** {@code as}, {@code body: not json | missing}. */
