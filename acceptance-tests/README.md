@@ -93,7 +93,7 @@ content carries the `acc-` prefix and a random suffix.
 
 ## Cleanup
 
-Nothing to tear down: the app has no way to delete a message, and it consumes and drops every
+Nothing to tear down: the app has no way to delete a message; it handles every
 message within about five seconds. The registry in `support/TestContext` is kept for the first
 resource that can be deleted.
 
@@ -105,9 +105,8 @@ Pinned as it behaves today, under a `// DocumentsCurrentBehavior:` comment namin
 grep -rn "DocumentsCurrentBehavior" src
 ```
 
-- A message with no `type` gets 500; it should get 400, like an unknown type. The driver method
-  is named for today's status (`enqueueWithoutTypeFailsWithServerError`) and checks that the app
-  still accepts a good message afterwards.
+None at the moment. The last pin, a message with no `type` getting 500, was fixed: it now gets
+400, like an unknown type.
 
 ## The DSL dependency
 

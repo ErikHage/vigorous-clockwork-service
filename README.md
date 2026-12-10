@@ -2,9 +2,25 @@
 
 The most vigilant of potatoes!
 
-An HTTP service on [Vert.x](https://vertx.io/) that accepts messages on
-`POST /vigilant/messages/enqueue` and queues them by priority; a consumer drains the queue every
-five seconds.
+An HTTP service on [Vert.x](https://vertx.io/) that accepts messages, queues them by priority,
+and passes each to the handler for its type. A consumer drains the queue every five seconds.
+
+## The API
+
+Both endpoints need the `vigilant-service` header naming an allowed service and the
+`vigilant-key` header holding the API key; without them they answer 401.
+
+- **`POST /vigilant/messages/enqueue`** with `{"type": "...", "content": "..."}` answers 202 with
+  the new message's `messageId`. A missing or unknown `type`, or a missing `content`, gets 400
+  (empty content is fine). When the queue is full it answers 503 with `Retry-After: 5`.
+- **`GET /vigilant/messages/{messageId}`** answers 200 with the message's `status`: `QUEUED`
+  until it is handled, then `PROCESSED`, or `FAILED` if its handler threw. A failed message is not
+  retried. Statuses are kept for an hour after handling (see Configuration); after that, and for
+  an id that was never issued, it answers 404.
+
+Message types are `LOG`, which is logged, and `TEST_HP` and `TEST_LP`, which exist for testing:
+a high and a low priority type whose handlers do nothing. `TEST_HP` messages are handled before
+any other waiting message; within a priority, messages are handled in the order they arrived.
 
 ## Running it
 
@@ -38,7 +54,12 @@ removed:
 | `server.port` | `SERVER_PORT` | 8080 |
 | `server.servlet.context-path` | `SERVER_SERVLET_CONTEXTPATH` | the root |
 | `vigilant.api.key` | `VIGILANT_API_KEY` | none: the app refuses to start while the key is blank, `replaceme` or `localDefault` |
-| `vigilant.api.allowedServices` | `VIGILANT_API_ALLOWEDSERVICES` | none |
+| `vigilant.api.allowedServices` | `VIGILANT_API_ALLOWEDSERVICES` | none; comma-separated |
+| `vigilant.queue.capacity` | `VIGILANT_QUEUE_CAPACITY` | 10000 messages waiting, across both priorities |
+| `vigilant.status.retention` | `VIGILANT_STATUS_RETENTION` | `PT1H`: how long a handled message's status is kept, as an ISO-8601 duration |
+
+The app refuses to start, naming the setting, if the capacity is not a positive whole number or
+the retention is not a duration longer than zero.
 
 Log levels are in `src/main/resources/logback.xml`.
 
