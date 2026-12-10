@@ -28,7 +28,7 @@ public final class Preflight implements BeforeAllCallback {
     @Override
     public void beforeAll(ExtensionContext context) {
         Outcome outcome = context.getRoot().getStore(GLOBAL)
-                .getOrComputeIfAbsent(Preflight.class, key -> probe(), Outcome.class);
+                .computeIfAbsent(Preflight.class, key -> probe(), Outcome.class);
         if (outcome.failure() != null) {
             throw outcome.failure();
         }
