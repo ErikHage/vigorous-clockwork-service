@@ -1,5 +1,8 @@
 package com.tfr.vigilant.executor;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -12,6 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * the command again as scheduled.
  */
 public class SturdyScheduler {
+    private static final Logger logger = LoggerFactory.getLogger(SturdyScheduler.class);
+
     private final String threadName;
     private final ScheduledExecutorService scheduledExecutorService;
 
@@ -59,16 +64,11 @@ public class SturdyScheduler {
         );
     }
 
-    private static void runWithExceptionHandling(final Runnable command)
-    {
-        try
-        {
+    private void runWithExceptionHandling(final Runnable command) {
+        try {
             command.run();
-        }
-        catch (final Exception e)
-        {
-            System.out.println("Failed, boo");
-            // log some stuff
+        } catch (final Exception e) {
+            logger.error("Scheduled command failed on {}; it will run again as scheduled", threadName, e);
         }
     }
 

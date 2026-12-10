@@ -1,6 +1,11 @@
 package com.tfr.vigilant.executor;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.jmock.lib.concurrent.DeterministicScheduler;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -9,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class SturdySchedulerTest {
@@ -17,6 +23,28 @@ public class SturdySchedulerTest {
     private final SturdyScheduler sturdyScheduler = new SturdyScheduler(
             "sturdy-scheduler-unit-test",
             deterministicScheduler);
+
+    @Test
+    void shouldLogAFailedCommandAsAnErrorWithItsException() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SturdyScheduler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        IllegalStateException failure = new IllegalStateException("boom");
+        try {
+            sturdyScheduler.schedule(() -> { throw failure; }, 1L, TimeUnit.MILLISECONDS);
+            deterministicScheduler.tick(1L, TimeUnit.MILLISECONDS);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertEquals(1, appender.list.size());
+        ILoggingEvent event = appender.list.get(0);
+        assertEquals(Level.ERROR, event.getLevel());
+        assertEquals("Scheduled command failed on sturdy-scheduler-unit-test; it will run again as scheduled",
+                event.getFormattedMessage());
+        assertSame(failure, ((ch.qos.logback.classic.spi.ThrowableProxy) event.getThrowableProxy()).getThrowable());
+    }
 
     @Test
     void shouldInvokeCommandOnceAfterInitialDelay() {
