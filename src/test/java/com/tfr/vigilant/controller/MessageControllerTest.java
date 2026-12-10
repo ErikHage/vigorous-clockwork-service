@@ -21,9 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -190,6 +194,35 @@ public class MessageControllerTest {
         assertEquals("Request Unauthorized", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenKeyThatIsOnlyNearlyRight_Expect401() throws Exception {
+        String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
+
+        for (String nearMiss : new String[] {"replace", "replacemeX", "REPLACEME", "replacem3"}) {
+            HttpResponse<Buffer> response = post(requestBody, credentials("service1", nearMiss));
+            assertEquals(401, response.statusCode(), "key '" + nearMiss + "'");
+        }
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_DoesNotWriteTheKeyToStandardOut() throws Exception {
+        String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            post(requestBody, credentials("service1", "replaceme"));
+            post(requestBody, credentials("service1", "not-the-key"));
+        } finally {
+            System.setOut(original);
+        }
+
+        assertFalse(captured.toString(StandardCharsets.UTF_8).contains("replaceme"),
+                "standard out contained the API key:\n" + captured.toString(StandardCharsets.UTF_8));
     }
 
     @Test

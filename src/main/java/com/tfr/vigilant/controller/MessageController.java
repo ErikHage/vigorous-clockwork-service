@@ -18,6 +18,9 @@ import io.vertx.ext.web.RoutingContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -65,17 +68,31 @@ public class MessageController {
     }
 
     private void assertApiKey(Optional<String> service, Optional<String> key) throws UnauthorizedException {
-        System.out.println("api key: " + apiProperties.getKey());
-        System.out.println("allowedServices: " + apiProperties.getAllowedServices());
-
-        if (service.isPresent() &&
-                key.isPresent() &&
-                apiProperties.getAllowedServices().contains(service.get()) &&
-                apiProperties.getKey().equals(key.get())) {
-            return;
+        if (service.isEmpty() || key.isEmpty()) {
+            throw new UnauthorizedException();
         }
+        // Both checks always run, so the time taken does not say which one failed.
+        boolean knownService = apiProperties.getAllowedServices().contains(service.get());
+        boolean rightKey = keysMatch(apiProperties.getKey(), key.get());
+        if (!(knownService & rightKey)) {
+            throw new UnauthorizedException();
+        }
+    }
 
-        throw new UnauthorizedException();
+    /**
+     * Compares the keys in time that does not depend on where they differ. Both are hashed first,
+     * so the time does not depend on the configured key's length either.
+     */
+    private static boolean keysMatch(String expected, String given) {
+        return MessageDigest.isEqual(sha256(expected), sha256(given));
+    }
+
+    private static byte[] sha256(String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("every JDK has SHA-256", e);
+        }
     }
 
     private Message parseRequest(MessageFields fields) {
