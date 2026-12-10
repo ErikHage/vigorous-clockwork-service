@@ -16,30 +16,41 @@ jobs:
           cache: maven
       - run: ./mvnw -B verify
 
-      - name: Start the app
+      - name: Build the image
+        run: docker build -t vigorous-clockwork:ci .
+
+      - name: The image refuses to start without a key
         run: |
-          java -jar target/vigilant-potato-0.0.1-SNAPSHOT.jar > app.log 2>&1 &
-          echo $! > app.pid
-          for i in $(seq 1 60); do
+          if docker run --rm vigorous-clockwork:ci > refused.log 2>&1; then
+            echo "the container started without VIGILANT_API_KEY"; cat refused.log; exit 1
+          fi
+          grep -q "set VIGILANT_API_KEY" refused.log || { cat refused.log; exit 1; }
+
+      - name: Start the container
+        run: |
+          key=$(openssl rand -hex 16)
+          echo "::add-mask::$key"
+          echo "ACCEPTANCE_KEY=$key" >> "$GITHUB_ENV"
+          docker run -d --name app -p 8080:8080 -e VIGILANT_API_KEY="$key" vigorous-clockwork:ci
+          for _ in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
               -H 'content-type: application/json' -d '{}' \
               http://localhost:8080/vigilant/messages/enqueue || true)
             [ "$code" = 401 ] && exit 0
             sleep 1
           done
-          echo "the app did not answer within 60s"; cat app.log; exit 1
+          echo "the container did not answer within 60s"; docker logs app; exit 1
 
       - name: Acceptance tests
         env:
           ACCEPTANCE_BASE_URL: http://localhost:8080/vigilant
           ACCEPTANCE_SERVICE: service1
-          ACCEPTANCE_KEY: replaceme
         run: ./mvnw -B -f acceptance-tests/pom.xml test
 
-      - name: App log
+      - name: Stop the container
         if: always()
-        run: cat app.log || true
+        run: docker stop app || true
 
-      - name: Stop the app
+      - name: Container log
         if: always()
-        run: kill "$(cat app.pid)" || true
+        run: docker logs app || true

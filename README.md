@@ -8,14 +8,24 @@ five seconds.
 
 ## Running it
 
-Needs JDK 25.
+Needs JDK 25. The app refuses to start without a real API key (see Configuration), so pass one:
 
 ```bash
-./mvnw compile exec:java                                   # from the build output
-./mvnw package && java -jar target/vigilant-potato-0.0.1-SNAPSHOT.jar   # as a jar
+VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java                     # from the build output
+./mvnw package && VIGILANT_API_KEY=local-dev-key java -jar target/vigilant-potato-0.0.1-SNAPSHOT.jar
 ```
 
-`scripts/curls.txt` has an example request.
+Or as a container, which needs only Docker:
+
+```bash
+docker build -t vigorous-clockwork .
+docker run --rm -p 8080:8080 -e VIGILANT_API_KEY=local-dev-key vigorous-clockwork
+```
+
+`scripts/curls.txt` has an example request, using `local-dev-key`.
+
+GitHub Actions builds the image on every push and pushes it from `master` to Docker Hub as
+`ehage/vigorous-clockwork:latest` and `:sha-<commit>` (`.github/workflows/docker-image.yml`).
 
 ## Configuration
 
@@ -27,7 +37,7 @@ removed:
 | --- | --- | --- |
 | `server.port` | `SERVER_PORT` | 8080 |
 | `server.servlet.context-path` | `SERVER_SERVLET_CONTEXTPATH` | the root |
-| `vigilant.api.key` | `VIGILANT_API_KEY` | `localDefault` |
+| `vigilant.api.key` | `VIGILANT_API_KEY` | none: the app refuses to start while the key is blank, `replaceme` or `localDefault` |
 | `vigilant.api.allowedServices` | `VIGILANT_API_ALLOWEDSERVICES` | none |
 
 Log levels are in `src/main/resources/logback.xml`.

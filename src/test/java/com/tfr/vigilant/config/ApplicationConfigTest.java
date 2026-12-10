@@ -102,4 +102,32 @@ class ApplicationConfigTest {
         return ApplicationConfig.load(properties("server.servlet.context-path", raw), new Properties(), Map.of())
                 .contextPath();
     }
+
+    @Test
+    void shouldRefuseAPlaceholderKey() {
+        for (String placeholder : new String[] {"replaceme", "localDefault", "", "   "}) {
+            ApplicationConfig config = ApplicationConfig.load(
+                    properties(ApplicationConfig.API_KEY, placeholder), new Properties(), Map.of());
+
+            IllegalStateException e = assertThrows(IllegalStateException.class, config::requireRealKey,
+                    "key '" + placeholder + "'");
+            assertEquals("vigilant.api.key is not set to a real key: set VIGILANT_API_KEY, or -Dvigilant.api.key",
+                    e.getMessage());
+        }
+    }
+
+    @Test
+    void shouldRefuseTheBuiltInDefaultWhenNoKeyIsConfigured() {
+        ApplicationConfig config = ApplicationConfig.load(new Properties(), new Properties(), Map.of());
+
+        assertThrows(IllegalStateException.class, config::requireRealKey);
+    }
+
+    @Test
+    void shouldAcceptAKeyFromTheEnvironmentOverThePlaceholder() {
+        ApplicationConfig config = ApplicationConfig.load(
+                ApplicationConfig.classpathFile(), new Properties(), Map.of("VIGILANT_API_KEY", "a-real-key"));
+
+        assertEquals(config, config.requireRealKey());
+    }
 }

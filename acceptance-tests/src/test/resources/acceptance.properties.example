@@ -6,7 +6,7 @@ ACCEPTANCE_BASE_URL=http://localhost:8080/vigilant
 
 # A service listed in the app's vigilant.api.allowedServices, and the app's vigilant.api.key.
 ACCEPTANCE_SERVICE=service1
-ACCEPTANCE_KEY=replaceme
+ACCEPTANCE_KEY=local-dev-key
 
 # Optional. Default 10000.
 # ACCEPTANCE_REQUEST_TIMEOUT_MS=10000

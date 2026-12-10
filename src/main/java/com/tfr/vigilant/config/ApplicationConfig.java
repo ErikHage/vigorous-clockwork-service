@@ -39,6 +39,22 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
         return new ApplicationConfig(port, contextPath, api);
     }
 
+    /** Keys that only ever stood in for a real one: the shipped file's and the built-in default. */
+    private static final java.util.Set<String> PLACEHOLDER_KEYS = java.util.Set.of("replaceme", "localDefault");
+
+    /**
+     * Fails when the API key is blank or a placeholder, so the app cannot go live with a key that
+     * is in the repository. Returns this config, for chaining.
+     */
+    public ApplicationConfig requireRealKey() {
+        String key = api.getKey();
+        if (key == null || key.isBlank() || PLACEHOLDER_KEYS.contains(key)) {
+            throw new IllegalStateException(API_KEY + " is not set to a real key: set "
+                    + envName(API_KEY) + ", or -D" + API_KEY);
+        }
+        return this;
+    }
+
     /** A copy listening on another port, e.g. 0 for any free one. */
     public ApplicationConfig withPort(int newPort) {
         return new ApplicationConfig(newPort, contextPath, api);

@@ -21,9 +21,18 @@ public class VigilantPotatoApplication {
     public static void main(String[] args) throws Exception {
         logger.debug("Starting application");
 
+        ApplicationConfig config;
+        try {
+            config = ApplicationConfig.load().requireRealKey();
+        } catch (RuntimeException ex) {
+            logger.error("Not starting: {}", ex.getMessage());
+            System.exit(1);
+            return;
+        }
+
         Vertx vertx = Vertx.vertx();
         try {
-            vertx.deployVerticle(createVerticle(ApplicationConfig.load()))
+            vertx.deployVerticle(createVerticle(config))
                     .toCompletionStage().toCompletableFuture().get(30, TimeUnit.SECONDS);
         } catch (Exception ex) {
             logger.error("Error encountered while running application", ex);
@@ -34,6 +43,7 @@ public class VigilantPotatoApplication {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
                 vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+                logger.info("Stopped");
             } catch (Exception ex) {
                 logger.error("Error encountered while stopping application", ex);
             }

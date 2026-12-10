@@ -87,8 +87,8 @@ public final class ApiClient {
 
     private static ServiceUnreachableException unreachable(URI uri, Exception e) {
         return new ServiceUnreachableException("no answer from " + uri + " (" + e + "). Start the"
-                + " app first, e.g. ./mvnw compile exec:java from the project root, and check"
-                + " ACCEPTANCE_BASE_URL.", e);
+                + " app first, e.g. VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java from the"
+                + " project root, and check ACCEPTANCE_BASE_URL.", e);
     }
 
     private static JsonNode parse(String raw) {

@@ -1,0 +1,7 @@
+# Allow-list: the build needs only these. Everything else (.git, target/, the acceptance suite and
+# its local acceptance.properties, PLAN.md, IDE files, any .env) stays out of the build context.
+*
+!mvnw
+!pom.xml
+!.mvn/
+!src/

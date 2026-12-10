@@ -29,7 +29,7 @@ void rejectsWrongKey() {
 The suite never starts the app. From the project root, in one terminal:
 
 ```bash
-./mvnw compile exec:java
+VIGILANT_API_KEY=local-dev-key ./mvnw compile exec:java
 ```
 
 and in another:
