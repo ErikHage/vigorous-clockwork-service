@@ -1,25 +1,47 @@
 package com.tfr.vigilant.queue;
 
-
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessagePriority;
+import com.tfr.vigilant.model.message.MessageStatus;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+/**
+ * The high and low priority queues, and the status of each message. A message is {@code QUEUED}
+ * from {@link #add} until the consumer marks it {@code PROCESSED} or {@code FAILED}; a finished
+ * status is kept for the retention period, then {@link #evictExpiredStatuses} forgets it.
+ */
 public class MessageQueue {
+
+    private static final Duration DEFAULT_RETENTION = Duration.ofHours(1);
 
     private final Queue<Message> queue;
     private final Queue<Message> priorityQueue;
-    private final Map<String, String> messageStatuses;
+    private final Map<String, Status> messageStatuses;
+    private final Clock clock;
+    private final Duration retention;
+
+    /** A finished status records when it finished, so it can be forgotten after the retention period. */
+    private record Status(MessageStatus value, Instant finishedAt) {
+    }
 
     public MessageQueue() {
+        this(Clock.systemUTC(), DEFAULT_RETENTION);
+    }
+
+    public MessageQueue(Clock clock, Duration retention) {
         // First in, first out: within a priority, messages are consumed in the order they arrived.
         queue = new ConcurrentLinkedQueue<>();
         priorityQueue = new ConcurrentLinkedQueue<>();
         messageStatuses = new ConcurrentHashMap<>();
+        this.clock = clock;
+        this.retention = retention;
     }
 
     public void add(Message message) {
@@ -28,7 +50,7 @@ public class MessageQueue {
         } else {
             queue.add(message);
         }
-        messageStatuses.put(message.messageId(), "QUEUED");
+        messageStatuses.put(message.messageId(), new Status(MessageStatus.QUEUED, null));
     }
 
     /**
@@ -43,33 +65,40 @@ public class MessageQueue {
     /**
      * Get the next item from the queue, checking the high priority queue first,
      * then checking the normal priority queue. If no message is present,
-     * returns null.
+     * returns null. The message stays {@code QUEUED} until it is marked finished.
      *
      * @return Message
      */
     public Message poll() {
-        Message message;
+        Message message = priorityQueue.poll();
+        return message != null ? message : queue.poll();
+    }
 
-        if (!priorityQueue.isEmpty()) {
-            message = priorityQueue.poll();
-        } else {
-            message = queue.poll();
-        }
+    public void markProcessed(String messageId) {
+        finish(messageId, MessageStatus.PROCESSED);
+    }
 
-        if (message != null) {
-            messageStatuses.remove(message.messageId());
-        }
+    public void markFailed(String messageId) {
+        finish(messageId, MessageStatus.FAILED);
+    }
 
-        return message;
+    private void finish(String messageId, MessageStatus status) {
+        messageStatuses.put(messageId, new Status(status, clock.instant()));
+    }
+
+    /** Forgets finished statuses older than the retention period. Queued ones are always kept. */
+    public void evictExpiredStatuses() {
+        Instant cutoff = clock.instant().minus(retention);
+        messageStatuses.values().removeIf(status -> status.finishedAt() != null && !status.finishedAt().isAfter(cutoff));
     }
 
     /**
-     * Get the status fo the message with the given id
-     * @param messageId String
-     * @return String
+     * Get the status of the message with the given id, or null if it was never queued or its
+     * status has expired.
      */
-    public String getMessageStatus(String messageId) {
-        return messageStatuses.get(messageId);
+    public MessageStatus getMessageStatus(String messageId) {
+        Status status = messageStatuses.get(messageId);
+        return status == null ? null : status.value();
     }
 
     /**

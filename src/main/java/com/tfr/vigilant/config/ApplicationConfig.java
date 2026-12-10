@@ -3,6 +3,8 @@ package com.tfr.vigilant.config;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.Properties;
 
@@ -12,12 +14,13 @@ import java.util.Properties;
  * by an environment variable named the way Spring Boot named them: upper case, dots to
  * underscores, dashes removed ({@code VIGILANT_API_KEY}, {@code SERVER_SERVLET_CONTEXTPATH}).
  */
-public record ApplicationConfig(int port, String contextPath, VigilantApiProperties api) {
+public record ApplicationConfig(int port, String contextPath, VigilantApiProperties api, Duration statusRetention) {
 
     public static final String PORT = "server.port";
     public static final String CONTEXT_PATH = "server.servlet.context-path";
     public static final String API_KEY = "vigilant.api.key";
     public static final String ALLOWED_SERVICES = "vigilant.api.allowedServices";
+    public static final String STATUS_RETENTION = "vigilant.status.retention";
 
     private static final String FILE = "application.properties";
 
@@ -35,8 +38,10 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
 
         int port = source.value(PORT).map(ApplicationConfig::parsePort).orElse(8080);
         String contextPath = source.value(CONTEXT_PATH).map(ApplicationConfig::normalizePath).orElse("");
+        Duration statusRetention = source.value(STATUS_RETENTION)
+                .map(ApplicationConfig::parseRetention).orElse(Duration.ofHours(1));
 
-        return new ApplicationConfig(port, contextPath, api);
+        return new ApplicationConfig(port, contextPath, api, statusRetention);
     }
 
     /** Keys that only ever stood in for a real one: the shipped file's and the built-in default. */
@@ -57,7 +62,7 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
 
     /** A copy listening on another port, e.g. 0 for any free one. */
     public ApplicationConfig withPort(int newPort) {
-        return new ApplicationConfig(newPort, contextPath, api);
+        return new ApplicationConfig(newPort, contextPath, api, statusRetention);
     }
 
     static String envName(String key) {
@@ -70,6 +75,20 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(PORT + " must be a number, got '" + raw + "'", e);
         }
+    }
+
+    private static Duration parseRetention(String raw) {
+        Duration retention;
+        try {
+            retention = Duration.parse(raw.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(STATUS_RETENTION + " must be an ISO-8601 duration such as PT1H, got '"
+                    + raw + "'", e);
+        }
+        if (retention.isNegative() || retention.isZero()) {
+            throw new IllegalArgumentException(STATUS_RETENTION + " must be longer than zero, got '" + raw + "'");
+        }
+        return retention;
     }
 
     /** {@code vigilant/} or {@code /vigilant/} to {@code /vigilant}; {@code /} to the root. */

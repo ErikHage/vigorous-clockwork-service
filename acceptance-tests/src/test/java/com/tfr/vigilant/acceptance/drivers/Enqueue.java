@@ -6,10 +6,12 @@ import com.tfr.vigilant.acceptance.support.ApiClient;
 import java.util.HashMap;
 import java.util.Map;
 
-/** The enqueue endpoint and how a caller's credentials are sent, shared by the drivers. */
+/** The enqueue and status endpoints and how a caller's credentials are sent, shared by the drivers. */
 final class Enqueue {
 
     static final String PATH = "/messages/enqueue";
+    /** Followed by a message id. */
+    static final String STATUS_PATH = "/messages/";
     static final String JSON = "application/json";
 
     static final String ACCEPTED_RESPONSE = "message received and queued";
@@ -17,6 +19,7 @@ final class Enqueue {
     static final String INVALID_TYPE_RESPONSE = "Invalid message type provided";
     static final String CONTENT_REQUIRED_RESPONSE = "Message content is required";
     static final String NO_MESSAGE_ID = "NA";
+    static final String NOT_FOUND_RESPONSE = "Message not found";
 
     private Enqueue() {
     }

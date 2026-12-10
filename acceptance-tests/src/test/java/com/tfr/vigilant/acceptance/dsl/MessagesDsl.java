@@ -8,6 +8,7 @@ import com.tfr.vigilant.acceptance.support.Actor;
 import com.tfr.vigilant.acceptance.support.Fixtures.NewMessage;
 import com.tfr.vigilant.acceptance.support.Resources.AcceptedMessage;
 
+import java.time.Duration;
 import java.util.List;
 
 import static com.tfr.vigilant.acceptance.dsl.Params.actor;
@@ -15,6 +16,7 @@ import static com.tfr.vigilant.acceptance.dsl.Params.alias;
 import static com.tfr.vigilant.acceptance.dsl.Params.messageType;
 import static com.tfr.vigilant.acceptance.support.Fixtures.FIXTURE_PREFIX;
 import static com.tfr.vigilant.acceptance.support.Fixtures.aMessage;
+import static com.tfr.vigilant.acceptance.support.Fixtures.uniqueSuffix;
 
 public final class MessagesDsl {
 
@@ -74,6 +76,22 @@ public final class MessagesDsl {
         Actor caller = world.actorFor(params.value("as"));
 
         messages.enqueueWithoutTypeIsRejectedAsBadRequest(caller, aMessage("missing-type", "LOG"));
+    }
+
+    /** {@code as}, {@code message}: an alias enqueued earlier. Waits up to 15s, as the consumer runs every 5s. */
+    public void checkProcessed(String... args) {
+        DslParams params = DslParams.create(args, actor(), alias("message"));
+        Actor caller = world.actorFor(params.value("as"));
+
+        messages.statusBecomesProcessed(caller, world.messageNamed(params.value("message")), Duration.ofSeconds(15));
+    }
+
+    /** {@code as}. Asks for the status of an id the app never issued. */
+    public void checkUnknownMessageIsNotFound(String... args) {
+        DslParams params = DslParams.create(args, actor());
+        Actor caller = world.actorFor(params.value("as"));
+
+        messages.statusOfUnknownMessageIsNotFound(caller, FIXTURE_PREFIX + "-never-issued-" + uniqueSuffix());
     }
 
     /** {@code as}, {@code type}. A body with a {@code type} and no {@code content} field. */

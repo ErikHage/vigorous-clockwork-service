@@ -27,6 +27,10 @@ public final class RouterFactory {
                 .produces(Constants.APPLICATION_JSON)
                 .handler(BodyHandler.create(false))
                 .handler(messageController::acceptMessage);
+        // Any id but "enqueue", so a GET of the enqueue path still gets 405, as it did before.
+        api.getWithRegex("/messages/(?<id>(?!enqueue$)[^/]+)")
+                .produces(Constants.APPLICATION_JSON)
+                .handler(messageController::getStatus);
         addErrorHandlers(api);
 
         Router root = Router.router(vertx);

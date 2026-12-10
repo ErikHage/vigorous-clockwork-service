@@ -12,6 +12,7 @@ import io.vertx.junit5.VertxExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,7 +25,7 @@ public class VigorousClockworkApplicationTest {
         VigilantApiProperties api = new VigilantApiProperties();
         api.setKey("a-key");
         api.setAllowedServices("service1");
-        return new ApplicationConfig(0, "/vigilant", api);
+        return new ApplicationConfig(0, "/vigilant", api, Duration.ofHours(1));
     }
 
     @Test

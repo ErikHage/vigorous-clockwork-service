@@ -2,6 +2,7 @@ package com.tfr.vigilant.controller;
 
 import com.tfr.vigilant.config.VigilantApiProperties;
 import com.tfr.vigilant.model.message.Message;
+import com.tfr.vigilant.model.message.MessageStatus;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
 import com.tfr.vigilant.server.RouterFactory;
@@ -364,6 +365,55 @@ public class MessageControllerTest {
         assertEquals("Not Found", json(response).getString("error"));
 
         verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testGetStatus_GivenKnownMessage_Expect200WithStatus() throws Exception {
+        when(messageQueue.getMessageStatus("abc")).thenReturn(MessageStatus.PROCESSED);
+
+        HttpResponse<Buffer> response = get("/messages/abc", credentials("service1", "replaceme"));
+
+        assertEquals(200, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("abc", json(response).getString("messageId"));
+        assertEquals("PROCESSED", json(response).getString("status"));
+    }
+
+    @Test
+    public void testGetStatus_GivenUnknownMessage_Expect404() throws Exception {
+        HttpResponse<Buffer> response = get("/messages/nope", credentials("service1", "replaceme"));
+
+        assertEquals(404, response.statusCode());
+        assertEquals("nope", json(response).getString("messageId"));
+        assertEquals("Message not found", json(response).getString("response"));
+    }
+
+    @Test
+    public void testGetStatus_GivenBadCredentials_Expect401EvenForAKnownMessage() throws Exception {
+        when(messageQueue.getMessageStatus("abc")).thenReturn(MessageStatus.QUEUED);
+
+        for (MultiMap headers : new MultiMap[] {
+                credentials("service1", "not-the-key"),
+                credentials("service3", "replaceme"),
+                MultiMap.caseInsensitiveMultiMap()}) {
+            HttpResponse<Buffer> response = get("/messages/abc", headers);
+
+            assertEquals(401, response.statusCode());
+            assertEquals("NA", json(response).getString("messageId"));
+            assertEquals("Request Unauthorized", json(response).getString("response"));
+        }
+        verify(messageQueue, never()).getMessageStatus(any());
+    }
+
+    @Test
+    public void testGetStatus_GivenTheEnqueuePath_StillExpect405() throws Exception {
+        HttpResponse<Buffer> response = get("/messages/enqueue", credentials("service1", "replaceme"));
+
+        assertEquals(405, response.statusCode());
+    }
+
+    private HttpResponse<Buffer> get(String path, MultiMap headers) throws Exception {
+        return await(client.get(server.actualPort(), "localhost", path).putHeaders(headers).send());
     }
 
     private HttpResponse<Buffer> post(String body, MultiMap headers) throws Exception {

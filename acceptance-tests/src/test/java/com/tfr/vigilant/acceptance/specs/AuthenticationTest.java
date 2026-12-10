@@ -37,6 +37,22 @@ class AuthenticationTest extends AcceptanceSpec {
     }
 
     @Test
+    @DisplayName("rejects a status request with no credentials, even for a real message")
+    void rejectsStatusWithoutCredentials() {
+        messages.enqueue("as: service", "message: private", "type: LOG");
+
+        auth.checkStatusIsRejected("as: anonymous", "message: private");
+    }
+
+    @Test
+    @DisplayName("rejects a status request with the wrong key, even for a real message")
+    void rejectsStatusWithWrongKey() {
+        messages.enqueue("as: service", "message: private", "type: LOG");
+
+        auth.checkStatusIsRejected("as: service", "forge: wrong key", "message: private");
+    }
+
+    @Test
     @DisplayName("rejects the right key sent without a service")
     void rejectsMissingService() {
         auth.checkEnqueueIsRejected("as: service", "forge: no service");

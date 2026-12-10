@@ -4,10 +4,13 @@ import com.tfr.vigilant.config.MessageHandlerPriorities;
 import com.tfr.vigilant.handler.MessageHandler;
 import com.tfr.vigilant.handler.MessageHandlerFactory;
 import com.tfr.vigilant.model.message.Message;
+import com.tfr.vigilant.model.message.MessageStatus;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +18,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 public class MessageConsumerTest {
 
@@ -68,6 +73,30 @@ public class MessageConsumerTest {
 
         assertEquals(List.of("LOG:first", "LOG:last"), handled);
         assertTrue(mq.isEmpty());
+    }
+
+    @Test
+    public void shouldMarkEachMessageProcessedOrFailed() {
+        mq.add(message("fine", MessageType.LOG));
+        mq.add(message("boom", MessageType.LOG));
+
+        consumer().run();
+
+        assertEquals(MessageStatus.PROCESSED, mq.getMessageStatus("fine"));
+        assertEquals(MessageStatus.FAILED, mq.getMessageStatus("boom"));
+    }
+
+    @Test
+    public void shouldForgetExpiredStatusesOnEachRun() {
+        MessageQueue expiring = new MessageQueue(Clock.offset(Clock.systemUTC(), Duration.ofHours(-2)), Duration.ofHours(1));
+        expiring.add(message("old", MessageType.LOG));
+        expiring.poll();
+        expiring.markProcessed("old");
+        MessageQueue spy = spy(expiring);
+
+        new MessageConsumer(spy, new MessageHandlerFactory(new MessageHandlerPriorities())).run();
+
+        verify(spy).evictExpiredStatuses();
     }
 
     @Test

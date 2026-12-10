@@ -2,6 +2,7 @@ package com.tfr.vigilant.config;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -129,5 +130,37 @@ class ApplicationConfigTest {
                 ApplicationConfig.classpathFile(), new Properties(), Map.of("VIGILANT_API_KEY", "a-real-key"));
 
         assertEquals(config, config.requireRealKey());
+    }
+
+    @Test
+    void shouldKeepStatusesForAnHourByDefault() {
+        ApplicationConfig config = ApplicationConfig.load(new Properties(), new Properties(), Map.of());
+
+        assertEquals(Duration.ofHours(1), config.statusRetention());
+    }
+
+    @Test
+    void shouldReadTheStatusRetention() {
+        ApplicationConfig config = ApplicationConfig.load(new Properties(), new Properties(),
+                Map.of("VIGILANT_STATUS_RETENTION", "PT15M"));
+
+        assertEquals(Duration.ofMinutes(15), config.statusRetention());
+    }
+
+    @Test
+    void shouldRejectAStatusRetentionThatIsNotADuration() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ApplicationConfig.load(
+                properties(ApplicationConfig.STATUS_RETENTION, "1 hour"), new Properties(), Map.of()));
+        assertEquals("vigilant.status.retention must be an ISO-8601 duration such as PT1H, got '1 hour'",
+                e.getMessage());
+    }
+
+    @Test
+    void shouldRejectAStatusRetentionThatIsNotPositive() {
+        for (String raw : new String[] {"PT0S", "-PT1H"}) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ApplicationConfig.load(
+                    properties(ApplicationConfig.STATUS_RETENTION, raw), new Properties(), Map.of()));
+            assertEquals("vigilant.status.retention must be longer than zero, got '" + raw + "'", e.getMessage());
+        }
     }
 }

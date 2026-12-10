@@ -66,6 +66,16 @@ public final class ApiClient {
         return send(request.build(), "POST", path);
     }
 
+    /** GETs {@code path}, asking for JSON. */
+    public ApiResponse get(String path) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .timeout(timeout)
+                .header("Accept", JSON)
+                .GET();
+        headers.forEach(request::header);
+        return send(request.build(), "GET", path);
+    }
+
     private ApiResponse send(HttpRequest request, String method, String path) {
         try {
             HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());

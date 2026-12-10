@@ -14,6 +14,7 @@ import io.vertx.core.Vertx;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -54,7 +55,7 @@ public class VigorousClockworkApplication {
 
     /** Builds the application's objects and the verticle that runs them. */
     public static VigilantVerticle createVerticle(ApplicationConfig config) {
-        MessageQueue messageQueue = new MessageQueue();
+        MessageQueue messageQueue = new MessageQueue(Clock.systemUTC(), config.statusRetention());
         UuidUtils uuidUtils = new UuidUtils();
 
         SturdyScheduler sturdyScheduler = new SturdyScheduler(

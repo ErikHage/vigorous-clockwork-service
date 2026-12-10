@@ -5,6 +5,7 @@ import com.tfr.vigilant.model.exception.InvalidMessageException;
 import com.tfr.vigilant.model.exception.UnauthorizedException;
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessageResponse;
+import com.tfr.vigilant.model.message.MessageStatus;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
 import com.tfr.vigilant.server.ErrorResponses;
@@ -51,11 +52,8 @@ public class MessageController {
             return;
         }
 
-        Optional<String> vigilantService = Optional.ofNullable(ctx.request().getHeader("vigilant-service"));
-        Optional<String> vigilantKey = Optional.ofNullable(ctx.request().getHeader("vigilant-key"));
-
         try {
-            assertApiKey(vigilantService, vigilantKey);
+            assertApiKey(ctx);
             Message message = parseRequest(fields.get());
             messageQueue.add(message);
             respond(ctx, 202, new MessageResponse(message.messageId(), "message received and queued"));
@@ -68,6 +66,38 @@ public class MessageController {
             logger.error("Unexpected error while accepting a message", ex);
             respond(ctx, 500, new MessageResponse("NA", "Unexpected error"));
         }
+    }
+
+    /**
+     * {@code GET /messages/:id}. Credentials are checked first, so an id says nothing to a caller
+     * without them, whether or not it exists.
+     */
+    public void getStatus(RoutingContext ctx) {
+        String messageId = ctx.pathParam("id");
+        try {
+            assertApiKey(ctx);
+        } catch (UnauthorizedException ex) {
+            respond(ctx, 401, new MessageResponse("NA", "Request Unauthorized"));
+            return;
+        }
+
+        MessageStatus status = messageQueue.getMessageStatus(messageId);
+        if (status == null) {
+            respond(ctx, 404, new MessageResponse(messageId, "Message not found"));
+            return;
+        }
+        ctx.response()
+                .setStatusCode(200)
+                .putHeader("Content-Type", Constants.APPLICATION_JSON)
+                .end(new JsonObject()
+                        .put("messageId", messageId)
+                        .put("status", status.name())
+                        .encode());
+    }
+
+    private void assertApiKey(RoutingContext ctx) throws UnauthorizedException {
+        assertApiKey(Optional.ofNullable(ctx.request().getHeader("vigilant-service")),
+                Optional.ofNullable(ctx.request().getHeader("vigilant-key")));
     }
 
     private void assertApiKey(Optional<String> service, Optional<String> key) throws UnauthorizedException {

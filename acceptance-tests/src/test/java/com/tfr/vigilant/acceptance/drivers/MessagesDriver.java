@@ -8,6 +8,8 @@ import com.tfr.vigilant.acceptance.support.Resources.AcceptedMessage;
 import com.tfr.vigilant.acceptance.support.Resources.ResourceRegistry;
 import com.tfr.vigilant.acceptance.support.StatusCodes;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +26,8 @@ import static com.tfr.vigilant.acceptance.drivers.Enqueue.CONTENT_REQUIRED_RESPO
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.INVALID_TYPE_RESPONSE;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.JSON;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.NO_MESSAGE_ID;
+import static com.tfr.vigilant.acceptance.drivers.Enqueue.NOT_FOUND_RESPONSE;
+import static com.tfr.vigilant.acceptance.drivers.Enqueue.STATUS_PATH;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.PATH;
 
 public final class MessagesDriver {
@@ -108,6 +112,47 @@ public final class MessagesDriver {
         ApiResponse response = as(caller).postRaw(PATH,
                 "{\"type\":\"" + input.type() + "\",\"content\":\"" + input.content() + "\"}", "text/plain");
         expectStatus(response, StatusCodes.UNSUPPORTED_MEDIA_TYPE, what);
+    }
+
+    /**
+     * Expectation: the message's status is {@code QUEUED} until the consumer, which runs every five
+     * seconds, has handled it, and then {@code PROCESSED}. Polls for up to {@code within}.
+     */
+    public void statusBecomesProcessed(Actor caller, AcceptedMessage message, Duration within) {
+        String what = "reading the status of message " + message.messageId() + " until it is processed";
+        Instant deadline = Instant.now().plus(within);
+        while (true) {
+            ApiResponse response = as(caller).get(STATUS_PATH + message.messageId());
+            expectStatus(response, StatusCodes.OK, what);
+            expectContentType(response, JSON, what);
+            expectBodyField(response, "messageId", message.messageId(), what);
+            String status = expectNonEmptyStringField(response, "status", what);
+            expectThat(status.equals("QUEUED") || status.equals("PROCESSED"), "QUEUED or PROCESSED", status, what);
+            if (status.equals("PROCESSED") || Instant.now().isAfter(deadline)) {
+                expectBodyField(response, "status", "PROCESSED", what + " within " + within.toSeconds() + "s");
+                return;
+            }
+            pause(Duration.ofMillis(500));
+        }
+    }
+
+    public void statusOfUnknownMessageIsNotFound(Actor caller, String messageId) {
+        String what = "reading the status of a message id the app never issued";
+        ApiResponse response = as(caller).get(STATUS_PATH + messageId);
+
+        expectStatus(response, StatusCodes.NOT_FOUND, what);
+        expectContentType(response, JSON, what);
+        expectBodyField(response, "messageId", messageId, what);
+        expectBodyField(response, "response", NOT_FOUND_RESPONSE, what);
+    }
+
+    private static void pause(Duration duration) {
+        try {
+            Thread.sleep(duration);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while waiting for a message to be processed", e);
+        }
     }
 
     /** No two accepted messages share an id. Makes no call. */

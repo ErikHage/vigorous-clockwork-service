@@ -34,8 +34,10 @@ public class MessageConsumer implements Runnable {
 
         try {
             Map<String, Object> result = handlers.getHandler(message.messageType()).handle(message);
+            messageQueue.markProcessed(message.messageId());
             logger.debug("Handled message [{}]: {}", message.messageId(), result);
         } catch (RuntimeException e) {
+            messageQueue.markFailed(message.messageId());
             logger.error("Handler failed for message of type [{}], with id [{}]",
                     message.messageType(), message.messageId(), e);
         }
@@ -47,6 +49,7 @@ public class MessageConsumer implements Runnable {
         while (!messageQueue.isEmpty()) {
             consumeMessage();
         }
+        messageQueue.evictExpiredStatuses();
         logger.info("Message queue drained, waiting for next consumer invocation");
     }
 }

@@ -40,6 +40,20 @@ class MessagesTest extends AcceptanceSpec {
     }
 
     @Test
+    @DisplayName("reports a message as processed once it has been handled")
+    void reportsMessageProcessed() {
+        messages.enqueue("as: service", "message: entry", "type: LOG");
+
+        messages.checkProcessed("as: service", "message: entry");
+    }
+
+    @Test
+    @DisplayName("does not know a message id it never issued")
+    void doesNotKnowUnissuedId() {
+        messages.checkUnknownMessageIsNotFound("as: service");
+    }
+
+    @Test
     @DisplayName("rejects a message type it does not know")
     void rejectsUnknownType() {
         messages.checkUnknownTypeIsRejected("as: service", "type: NOT_A_TYPE");
