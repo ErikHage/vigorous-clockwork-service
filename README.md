@@ -8,7 +8,7 @@ five seconds.
 
 ## Running it
 
-Needs JDK 21.
+Needs JDK 25.
 
 ```bash
 ./mvnw compile exec:java                                   # from the build output

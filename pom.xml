@@ -12,7 +12,7 @@
     <description>Async handler</description>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <main.class>com.tfr.vigilant.VigilantPotatoApplication</main.class>
 
@@ -22,6 +22,9 @@
         <junit.version>5.14.5</junit.version>
         <mockito.version>5.25.0</mockito.version>
         <jmock.version>2.13.1</jmock.version>
+
+        <!-- Set by JaCoCo's prepare-agent; empty when JaCoCo is skipped, so @{argLine} still resolves. -->
+        <argLine/>
     </properties>
 
     <dependencyManagement>
@@ -96,9 +99,27 @@
                 <version>3.16.0</version>
             </plugin>
             <plugin>
+                <!-- Sets ${org.mockito:mockito-core:jar} to the jar's path, for the agent below. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.6.1</version>
+                <configuration>
+                    <!-- Mockito's inline mock maker as a startup agent: the JDK warns about, and will
+                         later refuse, agents loaded while running. -->
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>
