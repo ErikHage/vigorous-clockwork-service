@@ -1,22 +1,58 @@
 package com.tfr.vigilant;
 
+import com.tfr.vigilant.config.ApplicationConfig;
+import com.tfr.vigilant.consumer.MessageConsumer;
+import com.tfr.vigilant.controller.MessageController;
+import com.tfr.vigilant.executor.SturdyScheduler;
+import com.tfr.vigilant.executor.schedule.VigilantScheduler;
+import com.tfr.vigilant.queue.MessageQueue;
+import com.tfr.vigilant.server.VigilantVerticle;
+import com.tfr.vigilant.utils.UuidUtils;
+import io.vertx.core.Vertx;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 public class VigilantPotatoApplication {
     private static final Logger logger = LoggerFactory.getLogger(VigilantPotatoApplication.class);
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         logger.debug("Starting application");
 
+        Vertx vertx = Vertx.vertx();
         try {
-            SpringApplication.run(VigilantPotatoApplication.class, args);
-        } catch(Exception ex) {
+            vertx.deployVerticle(createVerticle(ApplicationConfig.load()))
+                    .toCompletionStage().toCompletableFuture().get(30, TimeUnit.SECONDS);
+        } catch (Exception ex) {
             logger.error("Error encountered while running application", ex);
-            throw new RuntimeException(ex);
+            vertx.close();
+            throw ex;
         }
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+            } catch (Exception ex) {
+                logger.error("Error encountered while stopping application", ex);
+            }
+        }, "vigilant-shutdown"));
+    }
+
+    /** Builds the application's objects and the verticle that runs them. */
+    public static VigilantVerticle createVerticle(ApplicationConfig config) {
+        MessageQueue messageQueue = new MessageQueue();
+        UuidUtils uuidUtils = new UuidUtils();
+
+        SturdyScheduler sturdyScheduler = new SturdyScheduler(
+                "vigilant-scheduler",
+                Executors.newSingleThreadScheduledExecutor());
+        VigilantScheduler vigilantScheduler = new VigilantScheduler(
+                new MessageConsumer(messageQueue), sturdyScheduler);
+
+        MessageController messageController = new MessageController(messageQueue, uuidUtils, config.api());
+
+        return new VigilantVerticle(config.port(), config.contextPath(), messageController, vigilantScheduler);
     }
 }

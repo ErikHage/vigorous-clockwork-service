@@ -3,23 +3,24 @@ package com.tfr.vigilant.controller;
 import com.tfr.vigilant.config.VigilantApiProperties;
 import com.tfr.vigilant.model.exception.UnauthorizedException;
 import com.tfr.vigilant.model.message.Message;
-import com.tfr.vigilant.model.message.MessageRequest;
 import com.tfr.vigilant.model.message.MessageResponse;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
+import com.tfr.vigilant.server.ErrorResponses;
 import com.tfr.vigilant.utils.Constants;
 import com.tfr.vigilant.utils.UuidUtils;
+import io.vertx.core.buffer.Buffer;
+import io.vertx.core.json.DecodeException;
+import io.vertx.core.json.Json;
+import io.vertx.core.json.JsonArray;
+import io.vertx.core.json.JsonObject;
+import io.vertx.ext.web.RoutingContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-@RestController
 public class MessageController {
     private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
@@ -27,36 +28,39 @@ public class MessageController {
     private final UuidUtils uuidUtils;
     private final VigilantApiProperties apiProperties;
 
-    public MessageController(@Qualifier("MessageQueue") MessageQueue messageQueue,
-                             @Qualifier("UuidUtils") UuidUtils uuidUtils,
-                             @Qualifier("VigilantApiProperties") VigilantApiProperties apiProperties) {
+    public MessageController(MessageQueue messageQueue,
+                             UuidUtils uuidUtils,
+                             VigilantApiProperties apiProperties) {
         this.messageQueue = messageQueue;
         this.uuidUtils = uuidUtils;
         this.apiProperties = apiProperties;
     }
 
-    @RequestMapping(value = "/messages/enqueue",
-            consumes = Constants.APPLICATION_JSON,
-            produces = Constants.APPLICATION_JSON,
-            method = RequestMethod.POST)
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public ResponseEntity<MessageResponse> acceptMessage(
-            @RequestHeader(value="vigilant-service") Optional<String> vigilantService,
-            @RequestHeader(value="vigilant-key") Optional<String> vigilantKey,
-            @RequestBody MessageRequest request) {
+    /** {@code POST /messages/enqueue}. The router has already checked the content type. */
+    public void acceptMessage(RoutingContext ctx) {
         logger.debug("endpoint: /vigilant/messages/enqueue");
+
+        // As with Spring, an unreadable body is rejected before the credentials are looked at.
+        Optional<MessageFields> fields = readBody(ctx.body().buffer());
+        if (fields.isEmpty()) {
+            ErrorResponses.send(ctx, 400);
+            return;
+        }
+
+        Optional<String> vigilantService = Optional.ofNullable(ctx.request().getHeader("vigilant-service"));
+        Optional<String> vigilantKey = Optional.ofNullable(ctx.request().getHeader("vigilant-key"));
 
         try {
             assertApiKey(vigilantService, vigilantKey);
-            Message message = parseRequest(request);
+            Message message = parseRequest(fields.get());
             messageQueue.add(message);
-            return successResponse(message);
+            respond(ctx, 202, new MessageResponse(message.messageId(), "message received and queued"));
         } catch (UnauthorizedException ex) {
-            return errorResponse(HttpStatus.UNAUTHORIZED, "Request Unauthorized");
+            respond(ctx, 401, new MessageResponse("NA", "Request Unauthorized"));
         } catch (IllegalArgumentException ex) {
-            return errorResponse(HttpStatus.BAD_REQUEST, "Invalid message type provided");
+            respond(ctx, 400, new MessageResponse("NA", "Invalid message type provided"));
         } catch (Exception ex) {
-            return errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error: " + ex.getMessage());
+            respond(ctx, 500, new MessageResponse("NA", "Unexpected error: " + ex.getMessage()));
         }
     }
 
@@ -74,26 +78,61 @@ public class MessageController {
         throw new UnauthorizedException();
     }
 
-    private ResponseEntity<MessageResponse> successResponse(Message message) {
-        MessageResponse messageResponse = new MessageResponse(message.messageId(), "message received and queued");
-        return new ResponseEntity<>(messageResponse, HttpStatus.ACCEPTED);
-    }
-
-    private ResponseEntity<MessageResponse> errorResponse(HttpStatus status, String message) {
-        MessageResponse messageResponse = new MessageResponse("NA", message);
-        return new ResponseEntity<>(messageResponse, status);
-    }
-
-    private Message parseRequest(MessageRequest messageRequest) {
-        MessageType messageType = MessageType.valueOf(messageRequest.getType());
-        String content = messageRequest.getContent();
+    private Message parseRequest(MessageFields fields) {
+        MessageType messageType = MessageType.valueOf(fields.type());
+        String content = fields.content();
         LocalDateTime receivedAt = LocalDateTime.now();
         String messageId = uuidUtils.getUuid();
 
-        Message message =  new Message(messageId, messageType, content, receivedAt);
+        Message message = new Message(messageId, messageType, content, receivedAt);
 
         logger.debug("Queueing message: " + message);
 
         return message;
+    }
+
+    private static void respond(RoutingContext ctx, int status, MessageResponse body) {
+        ctx.response()
+                .setStatusCode(status)
+                .putHeader("Content-Type", Constants.APPLICATION_JSON)
+                .end(new JsonObject()
+                        .put("messageId", body.messageId())
+                        .put("response", body.response())
+                        .encode());
+    }
+
+    /**
+     * The body as Spring's Jackson binding read it: a JSON object whose {@code type} and
+     * {@code content} are strings, numbers or booleans (read as text) or absent; other fields
+     * ignored. Empty if the body is missing, not JSON, not an object, or either field is an
+     * object or array.
+     */
+    private static Optional<MessageFields> readBody(Buffer buffer) {
+        if (buffer == null || buffer.length() == 0) return Optional.empty();
+
+        Object decoded;
+        try {
+            decoded = Json.decodeValue(buffer);
+        } catch (DecodeException e) {
+            return Optional.empty();
+        }
+        if (!(decoded instanceof JsonObject json)) return Optional.empty();
+
+        Object type = json.getValue("type");
+        Object content = json.getValue("content");
+        if (!isScalar(type) || !isScalar(content)) return Optional.empty();
+
+        return Optional.of(new MessageFields(asText(type), asText(content)));
+    }
+
+    private static boolean isScalar(Object value) {
+        return !(value instanceof JsonObject) && !(value instanceof JsonArray);
+    }
+
+    private static String asText(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private record MessageFields(String type, String content) {
     }
 }

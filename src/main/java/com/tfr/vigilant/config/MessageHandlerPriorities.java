@@ -5,11 +5,9 @@ import com.tfr.vigilant.handler.MessageHandler;
 import com.tfr.vigilant.handler.TestHighPriorityMessageHandler;
 import com.tfr.vigilant.handler.TestLowPriorityMessageHandler;
 import com.tfr.vigilant.model.message.MessageType;
-import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 
-@Component("MessageHandlerPriorities")
 public class MessageHandlerPriorities extends HashMap<MessageType, MessageHandler> {
 
     public MessageHandlerPriorities() {

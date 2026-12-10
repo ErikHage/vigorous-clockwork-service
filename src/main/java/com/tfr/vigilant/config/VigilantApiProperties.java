@@ -1,14 +1,9 @@
 package com.tfr.vigilant.config;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
-
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
-@Component("VigilantApiProperties")
-@ConfigurationProperties("vigilant.api")
 public class VigilantApiProperties {
 
     private String key = "localDefault";

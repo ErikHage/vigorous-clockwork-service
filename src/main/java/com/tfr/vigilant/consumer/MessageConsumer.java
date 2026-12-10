@@ -4,19 +4,14 @@ import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.queue.MessageQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.ApplicationListener;
-import org.springframework.context.event.ContextRefreshedEvent;
-import org.springframework.stereotype.Component;
 
-@Component("MessageConsumer")
 public class MessageConsumer implements Runnable {
 
     private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
     private final MessageQueue messageQueue;
 
-    public MessageConsumer(@Qualifier("MessageQueue") MessageQueue messageQueue) {
+    public MessageConsumer(MessageQueue messageQueue) {
         this.messageQueue = messageQueue;
     }
 

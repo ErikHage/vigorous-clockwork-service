@@ -1,56 +1,62 @@
 package com.tfr.vigilant.controller;
 
-import com.tfr.vigilant.VigilantPotatoApplication;
-import com.tfr.vigilant.consumer.MessageConsumer;
+import com.tfr.vigilant.config.VigilantApiProperties;
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessageType;
 import com.tfr.vigilant.queue.MessageQueue;
+import com.tfr.vigilant.server.RouterFactory;
 import com.tfr.vigilant.utils.Constants;
 import com.tfr.vigilant.utils.UuidUtils;
+import io.vertx.core.MultiMap;
+import io.vertx.core.Vertx;
+import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.HttpServer;
+import io.vertx.core.json.JsonObject;
+import io.vertx.ext.web.client.HttpResponse;
+import io.vertx.ext.web.client.WebClient;
+import io.vertx.junit5.VertxExtension;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.test.web.servlet.MockMvc;
 
-import static org.hamcrest.Matchers.is;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
 
-@SpringBootTest(classes = VigilantPotatoApplication.class)
+@ExtendWith(VertxExtension.class)
 public class MessageControllerTest {
 
-    @MockBean
-    @Qualifier("MessageQueue")
-    private MessageQueue messageQueue;
-    @MockBean
-    @Qualifier("MessageConsumer")
-    private MessageConsumer messageConsumer;
-    @MockBean
-    @Qualifier("UuidUtils")
-    private UuidUtils uuidUtils;
-
-    @Autowired
-    private MessageController controller;
+    private final MessageQueue messageQueue = mock(MessageQueue.class);
+    private final UuidUtils uuidUtils = mock(UuidUtils.class);
 
     private final String testId = "some-test-id";
 
-    private MockMvc mockMvc;
+    private HttpServer server;
+    private WebClient client;
 
     @BeforeEach
-    public void setUp() {
-        mockMvc = standaloneSetup(controller).build();
+    public void setUp(Vertx vertx) throws Exception {
+        VigilantApiProperties apiProperties = new VigilantApiProperties();
+        apiProperties.setKey("replaceme");
+        apiProperties.setAllowedServices("service1,service2");
+        MessageController controller = new MessageController(messageQueue, uuidUtils, apiProperties);
+
+        server = await(vertx.createHttpServer()
+                .requestHandler(RouterFactory.create(vertx, "", controller))
+                .listen(0));
+        client = WebClient.create(vertx);
 
         when(uuidUtils.getUuid()).thenReturn(testId);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        client.close();
     }
 
     @Test
@@ -59,16 +65,12 @@ public class MessageControllerTest {
 
         doNothing().when(messageQueue).add(any(Message.class));
 
-        mockMvc.perform(post("/messages/enqueue")
-                .contentType(Constants.APPLICATION_JSON)
-                .header("vigilant-service", "service1")
-                .header("vigilant-key", "replaceme")
-                .content(requestBody))
-                .andDo(print())
-                .andExpect(status().isAccepted())
-                .andExpect(content().contentType(Constants.APPLICATION_JSON))
-                .andExpect(jsonPath("messageId", is(testId)))
-                .andExpect(jsonPath("response", is("message received and queued")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(202, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals(testId, json(response).getString("messageId"));
+        assertEquals("message received and queued", json(response).getString("response"));
 
         verify(messageQueue, times(1)).add(any(Message.class));
         verifyNoMoreInteractions(messageQueue);
@@ -80,16 +82,12 @@ public class MessageControllerTest {
 
         doNothing().when(messageQueue).add(any(Message.class));
 
-        mockMvc.perform(post("/messages/enqueue")
-                .contentType(Constants.APPLICATION_JSON)
-                .header("vigilant-service", "service1")
-                .header("vigilant-key", "replaceme")
-                .content(requestBody))
-                .andDo(print())
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentType(Constants.APPLICATION_JSON))
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Invalid message type provided")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(400, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Invalid message type provided", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
     }
@@ -101,16 +99,12 @@ public class MessageControllerTest {
 
         doThrow(expectedException).when(messageQueue).add(any(Message.class));
 
-        mockMvc.perform(post("/messages/enqueue")
-                .contentType(Constants.APPLICATION_JSON)
-                .header("vigilant-service", "service1")
-                .header("vigilant-key", "replaceme")
-                .content(requestBody))
-                .andDo(print())
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().contentType(Constants.APPLICATION_JSON))
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Unexpected error: test message")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(500, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Unexpected error: test message", json(response).getString("response"));
 
         verify(messageQueue, times(1)).add(any(Message.class));
         verifyNoMoreInteractions(messageQueue);
@@ -119,19 +113,14 @@ public class MessageControllerTest {
     @Test
     public void testAcceptMessage_GivenNoAuthKeyHeader_Expect401() throws Exception {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
-        RuntimeException expectedException = new RuntimeException("test message");
 
-        doThrow(expectedException).when(messageQueue).add(any(Message.class));
+        HttpResponse<Buffer> response = post(requestBody, MultiMap.caseInsensitiveMultiMap()
+                .add("vigilant-service", "service1"));
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service1")
-                        .content(requestBody))
-                .andDo(print())
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentType(Constants.APPLICATION_JSON))
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Request Unauthorized")));
+        assertEquals(401, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Request Unauthorized", json(response).getString("response"));
 
         verifyNoMoreInteractions(messageQueue);
     }
@@ -141,13 +130,9 @@ public class MessageControllerTest {
         String requestBody = "{\"type\":\"LOG\",\"content\":\"Some content here\"}";
         ArgumentCaptor<Message> queued = ArgumentCaptor.forClass(Message.class);
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service2")
-                        .header("vigilant-key", "replaceme")
-                        .content(requestBody))
-                .andExpect(status().isAccepted());
+        HttpResponse<Buffer> response = post(requestBody, credentials("service2", "replaceme"));
 
+        assertEquals(202, response.statusCode());
         verify(messageQueue).add(queued.capture());
         assertEquals(testId, queued.getValue().messageId());
         assertEquals(MessageType.LOG, queued.getValue().messageType());
@@ -159,14 +144,11 @@ public class MessageControllerTest {
     public void testAcceptMessage_GivenLowerCaseType_Expect400() throws Exception {
         String requestBody = "{\"type\":\"test_hp\",\"content\":\"Some content here\"}";
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service1")
-                        .header("vigilant-key", "replaceme")
-                        .content(requestBody))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Invalid message type provided")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(400, response.statusCode());
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Invalid message type provided", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
     }
@@ -176,14 +158,23 @@ public class MessageControllerTest {
     public void testAcceptMessage_GivenNoType_Expect500() throws Exception {
         String requestBody = "{\"content\":\"Some content here\"}";
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service1")
-                        .header("vigilant-key", "replaceme")
-                        .content(requestBody))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Unexpected error: Name is null")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(500, response.statusCode());
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Unexpected error: Name is null", json(response).getString("response"));
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenNumericType_Expect400() throws Exception {
+        String requestBody = "{\"type\":5,\"content\":\"Some content here\"}";
+
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+        assertEquals(400, response.statusCode());
+        assertEquals("Invalid message type provided", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
     }
@@ -192,14 +183,11 @@ public class MessageControllerTest {
     public void testAcceptMessage_GivenWrongKey_Expect401() throws Exception {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service1")
-                        .header("vigilant-key", "not-the-key")
-                        .content(requestBody))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Request Unauthorized")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service1", "not-the-key"));
+
+        assertEquals(401, response.statusCode());
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Request Unauthorized", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
     }
@@ -208,14 +196,11 @@ public class MessageControllerTest {
     public void testAcceptMessage_GivenUnknownService_Expect401() throws Exception {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-service", "service3")
-                        .header("vigilant-key", "replaceme")
-                        .content(requestBody))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Request Unauthorized")));
+        HttpResponse<Buffer> response = post(requestBody, credentials("service3", "replaceme"));
+
+        assertEquals(401, response.statusCode());
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Request Unauthorized", json(response).getString("response"));
 
         verifyNoInteractions(messageQueue);
     }
@@ -223,20 +208,107 @@ public class MessageControllerTest {
     @Test
     public void testAcceptMessage_GivenNoAuthServiceHeader_Expect401() throws Exception {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
-        RuntimeException expectedException = new RuntimeException("test message");
 
-        doThrow(expectedException).when(messageQueue).add(any(Message.class));
+        HttpResponse<Buffer> response = post(requestBody, MultiMap.caseInsensitiveMultiMap()
+                .add("vigilant-key", "replaceme"));
 
-        mockMvc.perform(post("/messages/enqueue")
-                        .contentType(Constants.APPLICATION_JSON)
-                        .header("vigilant-key", "replaceme")
-                        .content(requestBody))
-                .andDo(print())
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().contentType(Constants.APPLICATION_JSON))
-                .andExpect(jsonPath("messageId", is("NA")))
-                .andExpect(jsonPath("response", is("Request Unauthorized")));
+        assertEquals(401, response.statusCode());
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Request Unauthorized", json(response).getString("response"));
 
         verifyNoMoreInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenBodyNotJson_Expect400BeforeCredentials() throws Exception {
+        HttpResponse<Buffer> response = post("{\"type", MultiMap.caseInsensitiveMultiMap());
+
+        assertEquals(400, response.statusCode());
+        assertEquals(400, json(response).getInteger("status"));
+        assertEquals("Bad Request", json(response).getString("error"));
+        assertEquals("/messages/enqueue", json(response).getString("path"));
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenArrayBody_Expect400() throws Exception {
+        HttpResponse<Buffer> response = post("[1]", credentials("service1", "replaceme"));
+
+        assertEquals(400, response.statusCode());
+        assertEquals("Bad Request", json(response).getString("error"));
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenTextPlain_Expect415() throws Exception {
+        HttpResponse<Buffer> response = await(client.post(server.actualPort(), "localhost", "/messages/enqueue")
+                .putHeaders(credentials("service1", "replaceme"))
+                .putHeader("Content-Type", "text/plain")
+                .sendBuffer(Buffer.buffer("{\"type\":\"LOG\"}")));
+
+        assertEquals(415, response.statusCode());
+        assertEquals("Unsupported Media Type", json(response).getString("error"));
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenAcceptXml_Expect406() throws Exception {
+        HttpResponse<Buffer> response = await(client.post(server.actualPort(), "localhost", "/messages/enqueue")
+                .putHeaders(credentials("service1", "replaceme"))
+                .putHeader("Content-Type", Constants.APPLICATION_JSON)
+                .putHeader("Accept", "application/xml")
+                .sendBuffer(Buffer.buffer("{\"type\":\"LOG\"}")));
+
+        assertEquals(406, response.statusCode());
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenGet_Expect405() throws Exception {
+        HttpResponse<Buffer> response = await(client.get(server.actualPort(), "localhost", "/messages/enqueue")
+                .putHeaders(credentials("service1", "replaceme"))
+                .send());
+
+        assertEquals(405, response.statusCode());
+        assertEquals("Method Not Allowed", json(response).getString("error"));
+    }
+
+    @Test
+    public void testAcceptMessage_GivenTrailingSlash_Expect404() throws Exception {
+        HttpResponse<Buffer> response = await(client.post(server.actualPort(), "localhost", "/messages/enqueue/")
+                .putHeaders(credentials("service1", "replaceme"))
+                .putHeader("Content-Type", Constants.APPLICATION_JSON)
+                .sendBuffer(Buffer.buffer("{\"type\":\"LOG\"}")));
+
+        assertEquals(404, response.statusCode());
+        assertEquals("Not Found", json(response).getString("error"));
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    private HttpResponse<Buffer> post(String body, MultiMap headers) throws Exception {
+        return await(client.post(server.actualPort(), "localhost", "/messages/enqueue")
+                .putHeaders(headers)
+                .putHeader("Content-Type", Constants.APPLICATION_JSON)
+                .sendBuffer(Buffer.buffer(body)));
+    }
+
+    private static MultiMap credentials(String service, String key) {
+        return MultiMap.caseInsensitiveMultiMap()
+                .add("vigilant-service", service)
+                .add("vigilant-key", key);
+    }
+
+    private static JsonObject json(HttpResponse<Buffer> response) {
+        return response.bodyAsJsonObject();
+    }
+
+    private static <T> T await(io.vertx.core.Future<T> future) throws Exception {
+        return future.toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
     }
 }

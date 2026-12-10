@@ -4,29 +4,23 @@ import com.tfr.vigilant.consumer.MessageConsumer;
 import com.tfr.vigilant.executor.SturdyScheduler;
 import org.jmock.lib.concurrent.DeterministicScheduler;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.springframework.context.event.ContextRefreshedEvent;
 
-import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class VigilantSchedulerTest {
 
-    @Mock
-    private ContextRefreshedEvent contextRefreshedEvent;
-
-    private final SturdyScheduler sturdyScheduler = new SturdyScheduler(
-            "vigilant-scheduler-test",
-            Executors.newSingleThreadScheduledExecutor()
-    );
-    private final VigilantScheduler scheduler = new VigilantScheduler(null, sturdyScheduler);
+    private final MessageConsumer messageConsumer = mock(MessageConsumer.class);
 
     @Test
-    void shouldStartTheSchedulerOnContextRefreshedEvent() {
-        scheduler.onApplicationEvent(contextRefreshedEvent);
+    void shouldBeRunningOnceStarted() {
+        SturdyScheduler sturdyScheduler = new SturdyScheduler("vigilant-scheduler-test", new DeterministicScheduler());
+
+        new VigilantScheduler(messageConsumer, sturdyScheduler).start();
 
         assertTrue(sturdyScheduler.isRunning.get());
     }
@@ -34,12 +28,11 @@ class VigilantSchedulerTest {
     @Test
     void shouldRunTheConsumerEveryFiveSecondsAfterAFiveSecondDelay() {
         DeterministicScheduler deterministicScheduler = new DeterministicScheduler();
-        MessageConsumer messageConsumer = mock(MessageConsumer.class);
-        VigilantScheduler deterministicVigilantScheduler = new VigilantScheduler(
+        VigilantScheduler scheduler = new VigilantScheduler(
                 messageConsumer,
                 new SturdyScheduler("vigilant-scheduler-test", deterministicScheduler));
 
-        deterministicVigilantScheduler.onApplicationEvent(contextRefreshedEvent);
+        scheduler.start();
 
         deterministicScheduler.tick(4999L, TimeUnit.MILLISECONDS);
         verify(messageConsumer, never()).run();
@@ -49,5 +42,18 @@ class VigilantSchedulerTest {
 
         deterministicScheduler.tick(5L, TimeUnit.SECONDS);
         verify(messageConsumer, times(2)).run();
+    }
+
+    @Test
+    void shouldShutDownTheWrappedExecutorAndStopRunningWhenStopped() {
+        ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
+        SturdyScheduler sturdyScheduler = new SturdyScheduler("vigilant-scheduler-test", executor);
+        VigilantScheduler scheduler = new VigilantScheduler(messageConsumer, sturdyScheduler);
+        scheduler.start();
+
+        scheduler.stop();
+
+        verify(executor).shutdown();
+        assertFalse(sturdyScheduler.isRunning.get());
     }
 }

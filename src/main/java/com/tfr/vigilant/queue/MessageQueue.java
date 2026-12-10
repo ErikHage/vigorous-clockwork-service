@@ -3,14 +3,12 @@ package com.tfr.vigilant.queue;
 
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessagePriority;
-import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.PriorityBlockingQueue;
 
-@Component(value = "MessageQueue")
 public class MessageQueue {
 
     private final Queue<Message> queue;

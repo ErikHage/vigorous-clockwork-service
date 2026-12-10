@@ -1,0 +1,105 @@
+package com.tfr.vigilant.config;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class ApplicationConfigTest {
+
+    private static Properties properties(String... keyValues) {
+        Properties properties = new Properties();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            properties.setProperty(keyValues[i], keyValues[i + 1]);
+        }
+        return properties;
+    }
+
+    @Test
+    void shouldReadTheShippedApplicationProperties() {
+        ApplicationConfig config = ApplicationConfig.load(
+                ApplicationConfig.classpathFile(), new Properties(), Map.of());
+
+        assertEquals(8080, config.port());
+        assertEquals("/vigilant", config.contextPath());
+        assertEquals("replaceme", config.api().getKey());
+        assertEquals(Set.of("service1", "service2"), config.api().getAllowedServices());
+    }
+
+    @Test
+    void shouldDefaultWhenNothingIsSet() {
+        ApplicationConfig config = ApplicationConfig.load(properties(), new Properties(), Map.of());
+
+        assertEquals(8080, config.port());
+        assertEquals("", config.contextPath());
+        assertEquals("localDefault", config.api().getKey());
+        assertEquals(Set.of(), config.api().getAllowedServices());
+    }
+
+    @Test
+    void shouldReadKeyAndAllowedServicesFromTheFile() {
+        ApplicationConfig config = ApplicationConfig.load(
+                properties("vigilant.api.key", "a-key", "vigilant.api.allowedServices", "service1,service2"),
+                new Properties(), Map.of());
+
+        assertEquals("a-key", config.api().getKey());
+        assertEquals(Set.of("service1", "service2"), config.api().getAllowedServices());
+    }
+
+    @Test
+    void shouldLetTheEnvironmentOverrideTheFileWithBootStyleNames() {
+        ApplicationConfig config = ApplicationConfig.load(
+                properties("vigilant.api.key", "from-file", "server.port", "8080",
+                        "server.servlet.context-path", "/vigilant"),
+                new Properties(),
+                Map.of("VIGILANT_API_KEY", "from-env",
+                        "VIGILANT_API_ALLOWEDSERVICES", "service9",
+                        "SERVER_PORT", "9090",
+                        "SERVER_SERVLET_CONTEXTPATH", "/other"));
+
+        assertEquals("from-env", config.api().getKey());
+        assertEquals(Set.of("service9"), config.api().getAllowedServices());
+        assertEquals(9090, config.port());
+        assertEquals("/other", config.contextPath());
+    }
+
+    @Test
+    void shouldLetSystemPropertiesOverrideTheEnvironment() {
+        ApplicationConfig config = ApplicationConfig.load(
+                properties("vigilant.api.key", "from-file"),
+                properties("vigilant.api.key", "from-system"),
+                Map.of("VIGILANT_API_KEY", "from-env"));
+
+        assertEquals("from-system", config.api().getKey());
+    }
+
+    @Test
+    void shouldNormalizeTheContextPath() {
+        assertEquals("/vigilant", contextPathFor("vigilant/"));
+        assertEquals("/vigilant", contextPathFor("/vigilant/"));
+        assertEquals("", contextPathFor("/"));
+    }
+
+    @Test
+    void shouldRejectAPortThatIsNotANumber() {
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, () ->
+                ApplicationConfig.load(properties("server.port", "eighty"), new Properties(), Map.of()));
+
+        assertEquals("server.port must be a number, got 'eighty'", thrown.getMessage());
+    }
+
+    @Test
+    void shouldNameEnvironmentVariablesTheWayBootDid() {
+        assertEquals("SERVER_SERVLET_CONTEXTPATH", ApplicationConfig.envName("server.servlet.context-path"));
+        assertEquals("VIGILANT_API_ALLOWEDSERVICES", ApplicationConfig.envName("vigilant.api.allowedServices"));
+    }
+
+    private static String contextPathFor(String raw) {
+        return ApplicationConfig.load(properties("server.servlet.context-path", raw), new Properties(), Map.of())
+                .contextPath();
+    }
+}
