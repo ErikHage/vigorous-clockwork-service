@@ -67,6 +67,45 @@ public class MessageQueueTest {
         assertNull(mq.getMessageStatus(m_lp.messageId()));
     }
 
+    // DocumentsCurrentBehavior: the status is removed. Should report the message as consumed.
+    @Test
+    public void testGetMessageStatus_GivenMessagePolled_ExpectNullStatus() {
+        mq.add(m_lp);
+        mq.poll();
+
+        assertNull(mq.getMessageStatus(m_lp.messageId()));
+    }
+
+    @Test
+    public void testPoll_GivenEmptyQueue_ExpectNull() {
+        assertNull(mq.poll());
+    }
+
+    @Test
+    public void testPoll_GivenMessagesOfSamePriority_ExpectOldestFirst() {
+        Message older = new Message("older", MessageType.TEST_LP, "content", dt1);
+        Message newer = new Message("newer", MessageType.LOG, "content", dt1.plusSeconds(1));
+
+        mq.add(newer);
+        mq.add(older);
+
+        assertEquals(older, mq.poll());
+        assertEquals(newer, mq.poll());
+    }
+
+    @Test
+    public void testClear_GivenQueuedMessages_ExpectQueuesAndStatusesEmpty() {
+        mq.add(m_hp);
+        mq.add(m_lp);
+
+        mq.clear();
+
+        assertTrue(mq.isEmpty());
+        assertEquals(0, mq.size());
+        assertNull(mq.getMessageStatus(m_hp.messageId()));
+        assertNull(mq.getMessageStatus(m_lp.messageId()));
+    }
+
     @Test
     void testIsEmpty_GivenEmptyQueue_ReturnTrue() {
         assertTrue(mq.isEmpty());

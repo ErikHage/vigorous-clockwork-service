@@ -6,8 +6,11 @@ import org.mockito.Mock;
 import org.springframework.context.event.ContextStoppedEvent;
 
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class VigilantDeschedulerTest {
 
@@ -26,5 +29,16 @@ class VigilantDeschedulerTest {
 
         descheduler.onApplicationEvent(contextStoppedEvent);
         assertFalse(sturdyScheduler.isRunning.get());
+    }
+
+    @Test
+    void shouldShutDownTheWrappedExecutorOnContextStoppedEvent() {
+        ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
+        VigilantDescheduler mockedDescheduler = new VigilantDescheduler(
+                new SturdyScheduler("vigilant-descheduler-test", executor));
+
+        mockedDescheduler.onApplicationEvent(contextStoppedEvent);
+
+        verify(executor).shutdown();
     }
 }
