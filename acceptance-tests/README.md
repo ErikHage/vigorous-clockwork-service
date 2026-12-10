@@ -1,9 +1,10 @@
 # Acceptance tests
 
 Black-box tests of the running app, over HTTP, written as prose over LMAX's
-[simple-dsl](https://github.com/LMAX-Exchange/Simple-DSL). They exist so that upgrading the app
-(Spring Boot, Java, Jackson, Tomcat) can be checked against what it did before: this project
-does not depend on the app and pins its own dependencies, so an upgrade cannot change the tests.
+[simple-dsl](https://github.com/LMAX-Exchange/Simple-DSL). They exist so that changes to the app
+(the move from Spring to Vert.x, Java upgrades, library upgrades) can be checked against what it
+did before: this project does not depend on the app and pins its own dependencies, so changing
+the app cannot change the tests.
 
 ```java
 @Test
@@ -28,7 +29,7 @@ void rejectsWrongKey() {
 The suite never starts the app. From the project root, in one terminal:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw compile exec:java
 ```
 
 and in another:
