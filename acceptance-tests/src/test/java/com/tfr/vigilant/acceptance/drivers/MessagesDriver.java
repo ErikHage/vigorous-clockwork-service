@@ -20,6 +20,7 @@ import static com.tfr.vigilant.acceptance.drivers.Assertions.expectNonEmptyStrin
 import static com.tfr.vigilant.acceptance.drivers.Assertions.expectStatus;
 import static com.tfr.vigilant.acceptance.drivers.Assertions.expectThat;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.ACCEPTED_RESPONSE;
+import static com.tfr.vigilant.acceptance.drivers.Enqueue.CONTENT_REQUIRED_RESPONSE;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.INVALID_TYPE_RESPONSE;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.JSON;
 import static com.tfr.vigilant.acceptance.drivers.Enqueue.NO_MESSAGE_ID;
@@ -76,6 +77,18 @@ public final class MessagesDriver {
         expectContentType(response, JSON, what);
         expectBodyField(response, "messageId", NO_MESSAGE_ID, what);
         expectBodyField(response, "response", INVALID_TYPE_RESPONSE, what);
+    }
+
+    public void enqueueWithoutContentIsRejectedAsBadRequest(Actor caller, NewMessage input) {
+        String what = "enqueueing a " + input.type() + " message with no content";
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("type", input.type());
+        ApiResponse response = as(caller).post(PATH, body);
+
+        expectStatus(response, StatusCodes.BAD_REQUEST, what);
+        expectContentType(response, JSON, what);
+        expectBodyField(response, "messageId", NO_MESSAGE_ID, what);
+        expectBodyField(response, "response", CONTENT_REQUIRED_RESPONSE, what);
     }
 
     public void enqueueOfMalformedJsonIsRejectedAsBadRequest(Actor caller) {

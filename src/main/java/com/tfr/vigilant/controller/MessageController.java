@@ -1,6 +1,7 @@
 package com.tfr.vigilant.controller;
 
 import com.tfr.vigilant.config.VigilantApiProperties;
+import com.tfr.vigilant.model.exception.InvalidMessageException;
 import com.tfr.vigilant.model.exception.UnauthorizedException;
 import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessageResponse;
@@ -60,8 +61,8 @@ public class MessageController {
             respond(ctx, 202, new MessageResponse(message.messageId(), "message received and queued"));
         } catch (UnauthorizedException ex) {
             respond(ctx, 401, new MessageResponse("NA", "Request Unauthorized"));
-        } catch (IllegalArgumentException ex) {
-            respond(ctx, 400, new MessageResponse("NA", "Invalid message type provided"));
+        } catch (InvalidMessageException ex) {
+            respond(ctx, 400, new MessageResponse("NA", ex.getMessage()));
         } catch (Exception ex) {
             // The reason stays in the log: an exception's message can say more than a caller should see.
             logger.error("Unexpected error while accepting a message", ex);
@@ -97,13 +98,16 @@ public class MessageController {
         }
     }
 
-    private Message parseRequest(MessageFields fields) {
-        // A missing type is an invalid one; valueOf(null) would throw NullPointerException instead.
-        if (fields.type() == null) {
-            throw new IllegalArgumentException("no message type");
-        }
-        MessageType messageType = MessageType.valueOf(fields.type());
+    static final String INVALID_TYPE = "Invalid message type provided";
+    static final String CONTENT_REQUIRED = "Message content is required";
+
+    /** Checks the type, then the content. An empty content is allowed; a missing one is not. */
+    private Message parseRequest(MessageFields fields) throws InvalidMessageException {
+        MessageType messageType = messageType(fields.type());
         String content = fields.content();
+        if (content == null) {
+            throw new InvalidMessageException(CONTENT_REQUIRED);
+        }
         LocalDateTime receivedAt = LocalDateTime.now();
         String messageId = uuidUtils.getUuid();
 
@@ -112,6 +116,17 @@ public class MessageController {
         logger.debug("Queueing message: " + message);
 
         return message;
+    }
+
+    private static MessageType messageType(String name) throws InvalidMessageException {
+        if (name == null) {
+            throw new InvalidMessageException(INVALID_TYPE);
+        }
+        try {
+            return MessageType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidMessageException(INVALID_TYPE);
+        }
     }
 
     private static void respond(RoutingContext ctx, int status, MessageResponse body) {

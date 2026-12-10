@@ -58,6 +58,18 @@ class MessagesTest extends AcceptanceSpec {
     }
 
     @Test
+    @DisplayName("rejects a message with no content")
+    void rejectsMissingContent() {
+        messages.checkMissingContentIsRejected("as: service", "type: LOG");
+    }
+
+    @Test
+    @DisplayName("accepts a message whose content is empty")
+    void acceptsEmptyContent() {
+        messages.enqueue("as: service", "message: blank", "type: LOG", "content: ");
+    }
+
+    @Test
     @DisplayName("rejects a body that is not JSON")
     void rejectsMalformedJson() {
         messages.checkMalformedBodyIsRejected("as: service", "body: not json");

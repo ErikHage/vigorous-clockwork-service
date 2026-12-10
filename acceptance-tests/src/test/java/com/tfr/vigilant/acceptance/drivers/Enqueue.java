@@ -15,6 +15,7 @@ final class Enqueue {
     static final String ACCEPTED_RESPONSE = "message received and queued";
     static final String UNAUTHORIZED_RESPONSE = "Request Unauthorized";
     static final String INVALID_TYPE_RESPONSE = "Invalid message type provided";
+    static final String CONTENT_REQUIRED_RESPONSE = "Message content is required";
     static final String NO_MESSAGE_ID = "NA";
 
     private Enqueue() {

@@ -175,6 +175,45 @@ public class MessageControllerTest {
     }
 
     @Test
+    public void testAcceptMessage_GivenNoContent_Expect400() throws Exception {
+        for (String requestBody : new String[] {
+                "{\"type\":\"LOG\"}",
+                "{\"type\":\"LOG\",\"content\":null}"}) {
+            HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
+
+            assertEquals(400, response.statusCode(), requestBody);
+            assertEquals("NA", json(response).getString("messageId"));
+            assertEquals("Message content is required", json(response).getString("response"));
+        }
+
+        verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenEmptyContent_Expect202() throws Exception {
+        HttpResponse<Buffer> response = post("{\"type\":\"LOG\",\"content\":\"\"}",
+                credentials("service1", "replaceme"));
+
+        assertEquals(202, response.statusCode());
+        verify(messageQueue).add(any(Message.class));
+    }
+
+    @Test
+    public void testAcceptMessage_GivenNoContentAndUnknownType_ExpectTheTypeReported() throws Exception {
+        HttpResponse<Buffer> response = post("{\"type\":\"NOPE\"}", credentials("service1", "replaceme"));
+
+        assertEquals(400, response.statusCode());
+        assertEquals("Invalid message type provided", json(response).getString("response"));
+    }
+
+    @Test
+    public void testAcceptMessage_GivenNoContentAndBadCredentials_Expect401() throws Exception {
+        HttpResponse<Buffer> response = post("{\"type\":\"LOG\"}", credentials("service1", "not-the-key"));
+
+        assertEquals(401, response.statusCode());
+    }
+
+    @Test
     public void testAcceptMessage_GivenNumericType_Expect400() throws Exception {
         String requestBody = "{\"type\":5,\"content\":\"Some content here\"}";
 

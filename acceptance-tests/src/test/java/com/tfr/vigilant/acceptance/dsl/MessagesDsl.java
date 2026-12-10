@@ -76,6 +76,14 @@ public final class MessagesDsl {
         messages.enqueueWithoutTypeIsRejectedAsBadRequest(caller, aMessage("missing-type", "LOG"));
     }
 
+    /** {@code as}, {@code type}. A body with a {@code type} and no {@code content} field. */
+    public void checkMissingContentIsRejected(String... args) {
+        DslParams params = DslParams.create(args, actor(), messageType());
+        Actor caller = world.actorFor(params.value("as"));
+
+        messages.enqueueWithoutContentIsRejectedAsBadRequest(caller, aMessage("missing-content", params.value("type")));
+    }
+
     /** {@code as}, {@code body: not json | missing}. */
     public void checkMalformedBodyIsRejected(String... args) {
         DslParams params = DslParams.create(args,
