@@ -6,13 +6,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class MessageQueueTest {
 
-    private final LocalDateTime dt1 = LocalDateTime.of(2023, 1, 1, 1, 0, 0);
+    private final Instant dt1 = Instant.parse("2023-01-01T01:00:00Z");
     private final Message m_hp = new Message("some-id-1", MessageType.TEST_HP, "content", dt1);
     private final Message m_lp = new Message("some-id-2", MessageType.TEST_LP, "content", dt1);
 
@@ -82,15 +84,31 @@ public class MessageQueueTest {
     }
 
     @Test
-    public void testPoll_GivenMessagesOfSamePriority_ExpectOldestFirst() {
-        Message older = new Message("older", MessageType.TEST_LP, "content", dt1);
-        Message newer = new Message("newer", MessageType.LOG, "content", dt1.plusSeconds(1));
+    public void testPoll_GivenMessagesOfSamePriority_ExpectArrivalOrder() {
+        List<Message> added = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            // The same timestamp for all ten: order must come from arrival, not the clock.
+            Message message = new Message("m" + i, MessageType.LOG, "content", dt1);
+            added.add(message);
+            mq.add(message);
+        }
 
-        mq.add(newer);
-        mq.add(older);
+        List<Message> polled = new ArrayList<>();
+        while (!mq.isEmpty()) polled.add(mq.poll());
 
-        assertEquals(older, mq.poll());
-        assertEquals(newer, mq.poll());
+        assertEquals(added, polled);
+    }
+
+    @Test
+    public void testPoll_GivenLaterMessageWithEarlierTimestamp_ExpectArrivalOrder() {
+        Message first = new Message("first", MessageType.LOG, "content", dt1);
+        Message second = new Message("second", MessageType.LOG, "content", dt1.minusSeconds(60));
+
+        mq.add(first);
+        mq.add(second);
+
+        assertEquals(first, mq.poll());
+        assertEquals(second, mq.poll());
     }
 
     @Test

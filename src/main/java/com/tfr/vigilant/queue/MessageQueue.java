@@ -7,7 +7,7 @@ import com.tfr.vigilant.model.message.MessagePriority;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class MessageQueue {
 
@@ -16,8 +16,9 @@ public class MessageQueue {
     private final Map<String, String> messageStatuses;
 
     public MessageQueue() {
-        queue = new PriorityBlockingQueue<>();
-        priorityQueue = new PriorityBlockingQueue<>();
+        // First in, first out: within a priority, messages are consumed in the order they arrived.
+        queue = new ConcurrentLinkedQueue<>();
+        priorityQueue = new ConcurrentLinkedQueue<>();
         messageStatuses = new ConcurrentHashMap<>();
     }
 

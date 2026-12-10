@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 import static org.mockito.Mockito.*;
 
@@ -25,7 +25,7 @@ public class MessageConsumerTest {
             "some-id",
             MessageType.TEST_LP,
             "content",
-            LocalDateTime.now());
+            Instant.now());
 
     @BeforeEach
     public void setUp() {

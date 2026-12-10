@@ -4,7 +4,7 @@ import com.tfr.vigilant.model.message.Message;
 import com.tfr.vigilant.model.message.MessageType;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +15,7 @@ class LogMessageHandlerTest {
 
     @Test
     void shouldLogAndReturnTheMessage() {
-        final Message message = new Message("id", MessageType.LOG, "this is a message", LocalDateTime.now());
+        final Message message = new Message("id", MessageType.LOG, "this is a message", Instant.now());
 
         Map<String, Object> result = handler.handle(message);
 

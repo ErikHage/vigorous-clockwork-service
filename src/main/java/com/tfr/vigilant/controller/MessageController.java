@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 
 public class MessageController {
@@ -108,7 +108,7 @@ public class MessageController {
         if (content == null) {
             throw new InvalidMessageException(CONTENT_REQUIRED);
         }
-        LocalDateTime receivedAt = LocalDateTime.now();
+        Instant receivedAt = Instant.now();
         String messageId = uuidUtils.getUuid();
 
         Message message = new Message(messageId, messageType, content, receivedAt);
