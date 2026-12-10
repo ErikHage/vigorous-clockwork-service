@@ -55,7 +55,8 @@ public class VigorousClockworkApplication {
 
     /** Builds the application's objects and the verticle that runs them. */
     public static VigilantVerticle createVerticle(ApplicationConfig config) {
-        MessageQueue messageQueue = new MessageQueue(Clock.systemUTC(), config.statusRetention());
+        MessageQueue messageQueue = new MessageQueue(Clock.systemUTC(), config.statusRetention(),
+                config.queueCapacity());
         UuidUtils uuidUtils = new UuidUtils();
 
         SturdyScheduler sturdyScheduler = new SturdyScheduler(

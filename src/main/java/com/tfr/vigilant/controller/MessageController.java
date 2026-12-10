@@ -55,7 +55,12 @@ public class MessageController {
         try {
             assertApiKey(ctx);
             Message message = parseRequest(fields.get());
-            messageQueue.add(message);
+            // Checked last, so a caller only hears the queue is full about a message it could send.
+            if (!messageQueue.offer(message)) {
+                ctx.response().putHeader("Retry-After", RETRY_AFTER_SECONDS);
+                respond(ctx, 503, new MessageResponse("NA", QUEUE_FULL));
+                return;
+            }
             respond(ctx, 202, new MessageResponse(message.messageId(), "message received and queued"));
         } catch (UnauthorizedException ex) {
             respond(ctx, 401, new MessageResponse("NA", "Request Unauthorized"));
@@ -130,6 +135,9 @@ public class MessageController {
 
     static final String INVALID_TYPE = "Invalid message type provided";
     static final String CONTENT_REQUIRED = "Message content is required";
+    static final String QUEUE_FULL = "Queue full, try again later";
+    /** The consumer runs every five seconds, so that is when there may be room again. */
+    static final String RETRY_AFTER_SECONDS = "5";
 
     /** Checks the type, then the content. An empty content is allowed; a missing one is not. */
     private Message parseRequest(MessageFields fields) throws InvalidMessageException {

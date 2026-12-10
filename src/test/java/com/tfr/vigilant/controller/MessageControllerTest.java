@@ -57,6 +57,7 @@ public class MessageControllerTest {
         client = WebClient.create(vertx);
 
         when(uuidUtils.getUuid()).thenReturn(testId);
+        when(messageQueue.offer(any(Message.class))).thenReturn(true);
     }
 
     @AfterEach
@@ -68,8 +69,6 @@ public class MessageControllerTest {
     public void testAcceptMessage_GivenValidMessage_Expect202() throws Exception {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
 
-        doNothing().when(messageQueue).add(any(Message.class));
-
         HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
 
         assertEquals(202, response.statusCode());
@@ -77,15 +76,13 @@ public class MessageControllerTest {
         assertEquals(testId, json(response).getString("messageId"));
         assertEquals("message received and queued", json(response).getString("response"));
 
-        verify(messageQueue, times(1)).add(any(Message.class));
+        verify(messageQueue, times(1)).offer(any(Message.class));
         verifyNoMoreInteractions(messageQueue);
     }
 
     @Test
     public void testAcceptMessage_GivenInvalidType_Expect400() throws Exception {
         String requestBody = "{\"type\":\"INVALID_TYPE\",\"content\":\"Some content here\"}";
-
-        doNothing().when(messageQueue).add(any(Message.class));
 
         HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
 
@@ -102,7 +99,7 @@ public class MessageControllerTest {
         String requestBody = "{\"type\":\"TEST_HP\",\"content\":\"Some content here\"}";
         RuntimeException expectedException = new RuntimeException("test message");
 
-        doThrow(expectedException).when(messageQueue).add(any(Message.class));
+        doThrow(expectedException).when(messageQueue).offer(any(Message.class));
 
         HttpResponse<Buffer> response = post(requestBody, credentials("service1", "replaceme"));
 
@@ -112,7 +109,7 @@ public class MessageControllerTest {
         // The exception's message stays in the server log.
         assertEquals("Unexpected error", json(response).getString("response"));
 
-        verify(messageQueue, times(1)).add(any(Message.class));
+        verify(messageQueue, times(1)).offer(any(Message.class));
         verifyNoMoreInteractions(messageQueue);
     }
 
@@ -139,7 +136,7 @@ public class MessageControllerTest {
         HttpResponse<Buffer> response = post(requestBody, credentials("service2", "replaceme"));
 
         assertEquals(202, response.statusCode());
-        verify(messageQueue).add(queued.capture());
+        verify(messageQueue).offer(queued.capture());
         assertEquals(testId, queued.getValue().messageId());
         assertEquals(MessageType.LOG, queued.getValue().messageType());
         assertEquals("Some content here", queued.getValue().content());
@@ -196,7 +193,7 @@ public class MessageControllerTest {
                 credentials("service1", "replaceme"));
 
         assertEquals(202, response.statusCode());
-        verify(messageQueue).add(any(Message.class));
+        verify(messageQueue).offer(any(Message.class));
     }
 
     @Test
@@ -365,6 +362,29 @@ public class MessageControllerTest {
         assertEquals("Not Found", json(response).getString("error"));
 
         verifyNoInteractions(messageQueue);
+    }
+
+    @Test
+    public void testAcceptMessage_GivenFullQueue_Expect503WithRetryAfter() throws Exception {
+        when(messageQueue.offer(any(Message.class))).thenReturn(false);
+
+        HttpResponse<Buffer> response = post("{\"type\":\"LOG\",\"content\":\"c\"}", credentials("service1", "replaceme"));
+
+        assertEquals(503, response.statusCode());
+        assertEquals("5", response.getHeader("Retry-After"));
+        assertEquals(Constants.APPLICATION_JSON, response.getHeader("Content-Type"));
+        assertEquals("NA", json(response).getString("messageId"));
+        assertEquals("Queue full, try again later", json(response).getString("response"));
+    }
+
+    @Test
+    public void testAcceptMessage_GivenFullQueue_ExpectEarlierChecksFirst() throws Exception {
+        when(messageQueue.offer(any(Message.class))).thenReturn(false);
+
+        assertEquals(401, post("{\"type\":\"LOG\",\"content\":\"c\"}", credentials("service1", "wrong")).statusCode());
+        assertEquals(400, post("{\"type\":\"NOPE\",\"content\":\"c\"}", credentials("service1", "replaceme")).statusCode());
+        assertEquals(400, post("{\"type\":\"LOG\"}", credentials("service1", "replaceme")).statusCode());
+        verify(messageQueue, never()).offer(any(Message.class));
     }
 
     @Test

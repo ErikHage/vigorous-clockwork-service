@@ -163,4 +163,28 @@ class ApplicationConfigTest {
             assertEquals("vigilant.status.retention must be longer than zero, got '" + raw + "'", e.getMessage());
         }
     }
+
+    @Test
+    void shouldCapTheQueueAtTenThousandByDefault() {
+        ApplicationConfig config = ApplicationConfig.load(new Properties(), new Properties(), Map.of());
+
+        assertEquals(10_000, config.queueCapacity());
+    }
+
+    @Test
+    void shouldReadTheQueueCapacity() {
+        ApplicationConfig config = ApplicationConfig.load(new Properties(), new Properties(),
+                Map.of("VIGILANT_QUEUE_CAPACITY", " 250 "));
+
+        assertEquals(250, config.queueCapacity());
+    }
+
+    @Test
+    void shouldRejectAQueueCapacityThatIsNotAPositiveWholeNumber() {
+        for (String raw : new String[] {"0", "-1", "ten", "1.5", ""}) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ApplicationConfig.load(
+                    properties(ApplicationConfig.QUEUE_CAPACITY, raw), new Properties(), Map.of()));
+            assertEquals("vigilant.queue.capacity must be a positive whole number, got '" + raw + "'", e.getMessage());
+        }
+    }
 }

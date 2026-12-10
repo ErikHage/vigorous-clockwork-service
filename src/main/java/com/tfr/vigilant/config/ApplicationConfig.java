@@ -1,5 +1,7 @@
 package com.tfr.vigilant.config;
 
+import com.tfr.vigilant.queue.MessageQueue;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -14,13 +16,15 @@ import java.util.Properties;
  * by an environment variable named the way Spring Boot named them: upper case, dots to
  * underscores, dashes removed ({@code VIGILANT_API_KEY}, {@code SERVER_SERVLET_CONTEXTPATH}).
  */
-public record ApplicationConfig(int port, String contextPath, VigilantApiProperties api, Duration statusRetention) {
+public record ApplicationConfig(int port, String contextPath, VigilantApiProperties api, Duration statusRetention,
+                                int queueCapacity) {
 
     public static final String PORT = "server.port";
     public static final String CONTEXT_PATH = "server.servlet.context-path";
     public static final String API_KEY = "vigilant.api.key";
     public static final String ALLOWED_SERVICES = "vigilant.api.allowedServices";
     public static final String STATUS_RETENTION = "vigilant.status.retention";
+    public static final String QUEUE_CAPACITY = "vigilant.queue.capacity";
 
     private static final String FILE = "application.properties";
 
@@ -41,7 +45,10 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
         Duration statusRetention = source.value(STATUS_RETENTION)
                 .map(ApplicationConfig::parseRetention).orElse(Duration.ofHours(1));
 
-        return new ApplicationConfig(port, contextPath, api, statusRetention);
+        int queueCapacity = source.value(QUEUE_CAPACITY)
+                .map(ApplicationConfig::parseCapacity).orElse(MessageQueue.DEFAULT_CAPACITY);
+
+        return new ApplicationConfig(port, contextPath, api, statusRetention, queueCapacity);
     }
 
     /** Keys that only ever stood in for a real one: the shipped file's and the built-in default. */
@@ -62,7 +69,7 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
 
     /** A copy listening on another port, e.g. 0 for any free one. */
     public ApplicationConfig withPort(int newPort) {
-        return new ApplicationConfig(newPort, contextPath, api, statusRetention);
+        return new ApplicationConfig(newPort, contextPath, api, statusRetention, queueCapacity);
     }
 
     static String envName(String key) {
@@ -75,6 +82,19 @@ public record ApplicationConfig(int port, String contextPath, VigilantApiPropert
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(PORT + " must be a number, got '" + raw + "'", e);
         }
+    }
+
+    private static int parseCapacity(String raw) {
+        int capacity;
+        try {
+            capacity = Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            capacity = 0;
+        }
+        if (capacity < 1) {
+            throw new IllegalArgumentException(QUEUE_CAPACITY + " must be a positive whole number, got '" + raw + "'");
+        }
+        return capacity;
     }
 
     private static Duration parseRetention(String raw) {

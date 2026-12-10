@@ -130,6 +130,43 @@ public class MessageQueueTest {
         assertEquals(MessageStatus.QUEUED, timed.getMessageStatus(m_lp.messageId()));
     }
 
+    @Test
+    public void testOffer_GivenAFullQueue_ExpectRejectedUntilAMessageLeaves() {
+        MessageQueue small = new MessageQueue(Clock.systemUTC(), Duration.ofHours(1), 2);
+        Message third = new Message("third", MessageType.LOG, "content", dt1);
+
+        assertTrue(small.offer(m_lp));
+        assertTrue(small.offer(m_hp));
+        assertFalse(small.offer(third));
+        assertNull(small.getMessageStatus("third"));
+        assertEquals(2, small.size());
+
+        small.poll();
+        assertTrue(small.offer(third));
+    }
+
+    @Test
+    public void testAdd_GivenAFullQueue_ExpectException() {
+        MessageQueue small = new MessageQueue(Clock.systemUTC(), Duration.ofHours(1), 1);
+        small.add(m_lp);
+
+        assertThrows(IllegalStateException.class, () -> small.add(m_hp));
+    }
+
+    @Test
+    public void testClear_FreesTheCapacity() {
+        MessageQueue small = new MessageQueue(Clock.systemUTC(), Duration.ofHours(1), 1);
+        small.add(m_lp);
+        small.clear();
+
+        assertTrue(small.offer(m_hp));
+    }
+
+    @Test
+    public void testConstructor_GivenNoCapacity_ExpectException() {
+        assertThrows(IllegalArgumentException.class, () -> new MessageQueue(Clock.systemUTC(), Duration.ofHours(1), 0));
+    }
+
     /** A clock the test moves by hand. */
     private static final class MutableClock extends Clock {
         private Instant now;

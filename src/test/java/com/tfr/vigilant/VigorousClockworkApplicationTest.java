@@ -25,7 +25,7 @@ public class VigorousClockworkApplicationTest {
         VigilantApiProperties api = new VigilantApiProperties();
         api.setKey("a-key");
         api.setAllowedServices("service1");
-        return new ApplicationConfig(0, "/vigilant", api, Duration.ofHours(1));
+        return new ApplicationConfig(0, "/vigilant", api, Duration.ofHours(1), 10_000);
     }
 
     @Test
