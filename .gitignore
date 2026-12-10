@@ -30,3 +30,5 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### Acceptance suite ###
+acceptance-tests/src/test/resources/acceptance.properties

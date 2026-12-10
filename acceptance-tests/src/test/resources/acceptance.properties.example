@@ -1,0 +1,12 @@
+# Copy to acceptance.properties (gitignored) and fill in. Each key can also be set as an
+# environment variable or a -D system property of the same name; those win over this file.
+
+# The running app, including its context path.
+ACCEPTANCE_BASE_URL=http://localhost:8080/vigilant
+
+# A service listed in the app's vigilant.api.allowedServices, and the app's vigilant.api.key.
+ACCEPTANCE_SERVICE=service1
+ACCEPTANCE_KEY=replaceme
+
+# Optional. Default 10000.
+# ACCEPTANCE_REQUEST_TIMEOUT_MS=10000
